@@ -382,6 +382,8 @@ const DL={save:async({filename,data})=>{const a=document.createElement('a');a.hr
 
 function wearMap(){const m={},last={};for(const o of S.outfits)for(const id of o.items){m[id]=(m[id]||0)+1;if(!last[id]||o.date>last[id])last[id]=o.date}return{m,last}}
 const byId=id=>S.items.find(i=>i.id===id);
+const isCl=id=>{const i=byId(id);return !!i&&gOf(i)==='clothes'};
+const oItems=o=>(o.items||[]).filter(isCl).map(byId);
 
 let tt;function toast(t){const e=$('#toast');e.textContent=t;e.classList.add('on');clearTimeout(tt);tt=setTimeout(()=>e.classList.remove('on'),2400)}
 
@@ -433,10 +435,10 @@ function renderOutfits(){
 $('#aiban').hidden=!CL().length;
 const days=[];for(let k=6;k>=0;k--){const d=new Date();d.setDate(d.getDate()-k);days.push(ymd(d))}
 const t=today();
-$('#week').innerHTML=days.map(d=>{const o=S.outfits.find(x=>x.date===d);const it=o&&!o.photo?byId(o.items[0]):null;const img=o?(o.photo?`<img src="${esc(o.photo)}" alt="">`:thumb(it,'top')):ic('plus');const dd=pd(d);return `<button class="day${d===t?' today':''}" data-day="${d}" aria-label="${esc(fday(d))}${o?' บันทึกแล้ว':''}"><small>${dd.toLocaleDateString('th-TH',{weekday:'short'})}</small><b>${dd.getDate()}</b><span class="th">${img}</span></button>`}).join('');
+$('#week').innerHTML=days.map(d=>{const o=S.outfits.find(x=>x.date===d);const it=o&&!o.photo?oItems(o)[0]:null;const img=o?(o.photo?`<img src="${esc(o.photo)}" alt="">`:thumb(it,'top')):ic('plus');const dd=pd(d);return `<button class="day${d===t?' today':''}" data-day="${d}" aria-label="${esc(fday(d))}${o?' บันทึกแล้ว':''}"><small>${dd.toLocaleDateString('th-TH',{weekday:'short'})}</small><b>${dd.getDate()}</b><span class="th">${img}</span></button>`}).join('');
 const list=[...S.outfits].sort((a,b)=>b.date.localeCompare(a.date)||b.created-a.created);
 if(!list.length){$('#olist').innerHTML=`<div class="empty">${ic('cal')}<h3>ยังไม่มีชุดที่บันทึก</h3><p>เลือกชิ้นจากตู้ที่ใส่วันนี้ ใส่รูปชุดได้ด้วย</p><button class="btn pri" data-act="add-outfit">${ic('plus')}บันทึกชุดวันนี้</button></div>`;return}
-$('#olist').innerHTML=list.map(o=>{const its=o.items.map(byId).filter(Boolean);const val=its.reduce((a,i)=>a+(i.price||0),0);const big=o.photo?`<img src="${esc(o.photo)}" alt="">`:(its[0]?thumb(its[0]):ic('closet'));return `<button class="oc" data-outfit="${esc(o.id)}"><span class="big">${big}</span><span style="flex:1;min-width:0"><h3>${esc(fday(o.date))}</h3><p>${o.note?esc(o.note)+' · ':''}${its.length} ชิ้น · มูลค่า ${baht(val)}</p><span class="mini">${its.map(i=>`<span><i>${thumb(i)}</i><em>${esc(i.name)}</em></span>`).join('')}</span></span></button>`}).join('');
+$('#olist').innerHTML=list.map(o=>{const its=oItems(o);const val=its.reduce((a,i)=>a+(i.price||0),0);const big=o.photo?`<img src="${esc(o.photo)}" alt="">`:(its[0]?thumb(its[0]):ic('closet'));return `<button class="oc" data-outfit="${esc(o.id)}"><span class="big">${big}</span><span style="flex:1;min-width:0"><h3>${esc(fday(o.date))}</h3><p>${o.note?esc(o.note)+' · ':''}${its.length} ชิ้น · มูลค่า ${baht(val)}</p><span class="mini">${its.map(i=>`<span><i>${thumb(i)}</i><em>${esc(i.name)}</em></span>`).join('')}</span></span></button>`}).join('');
 }
 
 
@@ -514,7 +516,7 @@ function renderStyle(){
 aiStyleForm($('#stylebox'));
 const last=[...S.outfits].sort((a,b)=>b.date.localeCompare(a.date)||b.created-a.created).slice(0,6);
 const P=PROF||{},refs=P.photos||[];
-$('#stylemore').innerHTML=`<div class="panel"><h2>ชุดที่บันทึกไว้ล่าสุด</h2>${last.length?`<div class="ogrid">${last.map(o=>{const its=o.items.map(byId).filter(Boolean);return `<button class="og" data-outfit="${esc(o.id)}"><span>${o.photo?`<img src="${esc(o.photo)}" alt="">`:its[0]?thumb(its[0]):ic('top')}</span><b>${esc(fdate(o.date))}</b><small>${esc(o.note||its.length+' ชิ้น')}</small></button>`}).join('')}</div><button class="btn sec" data-view-go="outfits" style="width:100%;margin-top:10px">${ic('cal')}ดูชุดทั้งหมด</button>`:'<p class="note">บันทึกชุดจากผลด้านบน แล้วจะขึ้นที่นี่</p>'}</div>
+$('#stylemore').innerHTML=`<div class="panel"><h2>ชุดที่บันทึกไว้ล่าสุด</h2>${last.length?`<div class="ogrid">${last.map(o=>{const its=oItems(o);return `<button class="og" data-outfit="${esc(o.id)}"><span>${o.photo?`<img src="${esc(o.photo)}" alt="">`:its[0]?thumb(its[0]):ic('top')}</span><b>${esc(fdate(o.date))}</b><small>${esc(o.note||its.length+' ชิ้น')}</small></button>`}).join('')}</div><button class="btn sec" data-view-go="outfits" style="width:100%;margin-top:10px">${ic('cal')}ดูชุดทั้งหมด</button>`:'<p class="note">บันทึกชุดจากผลด้านบน แล้วจะขึ้นที่นี่</p>'}</div>
 <div class="panel"><h2>รูปร่างและรูปของฉัน</h2><p class="note" style="margin-top:0">${[P.gender==='male'?'ชาย':P.gender==='female'?'หญิง':'',P.height?P.height+' ซม.':'',P.weight?P.weight+' กก.':''].filter(Boolean).join(' · ')||'ยังไม่ได้ตั้งรูปร่าง'} · รูปอ้างอิง ${refs.length} รูป</p>${refs.length?`<div class="refs">${refs.slice(0,8).map(x=>`<span><img src="${esc(x)}" alt="รูปของฉัน"></span>`).join('')}</div>`:'<p class="note">ส่งรูปตัวเองเข้าบอตพร้อมคำว่า รูปผม หรือเพิ่มที่ปุ่มด้านล่าง</p>'}<button class="btn sec" data-act="profile" style="width:100%;margin-top:10px">${ic('user')}แก้รูปร่างและรูป</button></div>`;
 }
 function aiStyleForm(target){
@@ -546,7 +548,7 @@ ${lines}
 ถ้าเสื้อผ้าในตู้ไม่พอจัดชุดที่ดี ให้จัดเท่าที่ได้ และบอกใน why ว่าควรมีอะไรเพิ่ม${seen.length?`\nชุดที่เคยแนะนำไปแล้ว ห้ามซ้ำ ให้จับคู่ใหม่: ${seen.slice(-9).map(x=>x.join('+')).join(' ; ')}`:''}`;
 const b=$('#sgo');b.disabled=true;const b2=$('#sgo2');if(b2)b2.disabled=true;$('#fs details').open=false;$('#sres').innerHTML=`<div class="aiwait">${ic('spark')}<p>AI กำลังจับคู่ชุดจากตู้ของคุณ...</p></div>`;
 try{let r=await SMP.json(prompt);if(r&&!Array.isArray(r))r=r.outfits;
-lastSug=(Array.isArray(r)?r:[]).slice(0,3).map(x=>({title:S2(x&&x.title).slice(0,60)||'ชุดแนะนำ',why:S2(x&&x.why).slice(0,400),items:(Array.isArray(x&&x.items)?x.items:[]).map(String).filter(byId)})).filter(x=>x.items.length);
+lastSug=(Array.isArray(r)?r:[]).slice(0,3).map(x=>({title:S2(x&&x.title).slice(0,60)||'ชุดแนะนำ',why:S2(x&&x.why).slice(0,400),items:(Array.isArray(x&&x.items)?x.items:[]).map(String).filter(isCl)})).filter(x=>x.items.length);
 if(!lastSug.length)throw{code:'invalid_json'};
 seen.push(...lastSug.map(x=>x.items));
 drawSug();
@@ -707,7 +709,7 @@ $('#cpick').innerHTML=gCats(g).map(x=>`<label class="cp"><input type="radio" nam
 $('#elecrow').hidden=g!=='elec';$('#clothrow').hidden=g!=='clothes'}
 function outfitForm(o,date,pre){
 const e=o||{id:'',date:date||today(),items:pre?pre.items:[],photo:pre&&pre.photo||'',note:pre?pre.note:''};
-const sel=new Set(e.items.filter(byId));let fc='all';
+const sel=new Set(e.items.filter(isCl));let fc='all';
 openSheet(o?'แก้ไขชุด':'บันทึกชุดที่ใส่',`<form id="fo">
 <label class="f" for="o-d">วันที่</label><input id="o-d" name="date" type="date" value="${esc(e.date)}" required>
 <span class="lb">เลือกชิ้นที่ใส่ · เลือกแล้ว <b id="selc">${sel.size}</b> ชิ้น</span>

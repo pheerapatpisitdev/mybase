@@ -139,11 +139,12 @@ async function rereadSlips(env) {
   }
 }
 /* ---------------- Try-on images (Gemini image model, only when the user presses the button) ---------------- */
+const isClothes = it => (GROUPS[it.group] ? it.group : (GROUP_OF[it.cat] || 'clothes')) === 'clothes';
 async function getProfile(env) { let p = {}; try { p = JSON.parse(await kvGet(env, 'profile') || '{}'); } catch (e) {} const prof = { height: '', weight: '', gender: '', photo: '', photos: [], ...p }; if (!Array.isArray(prof.photos)) prof.photos = []; if (prof.photo && !prof.photos.includes(prof.photo)) prof.photos.unshift(prof.photo); prof.photo = prof.photos[0] || ''; return prof; }
 async function tryOn(env, itemIds) {
   if (!env.GEMINI_API_KEY) return { error: 'no_key' };
   const prof = await getProfile(env);
-  const items = []; for (const id of (itemIds || []).slice(0, 8)) { const it = await getItem(env, String(id).slice(0, 40)); if (it) items.push(it); }
+  const items = []; for (const id of (itemIds || []).slice(0, 12)) { const it = await getItem(env, String(id).slice(0, 40)); if (it && isClothes(it) && items.length < 8) items.push(it); } // clothes only
   if (!items.length) return { error: 'no_items' };
   const parts = [];
   const refs = []; for (const ph of prof.photos.slice(0, 3)) { const b = await photoBytes(env, ph); if (b) refs.push(b); }
@@ -717,7 +718,7 @@ async function runTryonJob(env) {
   if (Date.now() - (prof.updated || 0) < 90e3) return; // wait until the user has finished sending photos
   await kvSet(env, 'tryon_job', JSON.stringify({ ...job, status: 'running', at: Date.now() }));
   try {
-    const rows = (await env.DB.prepare('SELECT data FROM items').all()).results.map(r => JSON.parse(r.data)).filter(i => (i.group || GROUP_OF[i.cat]) === 'clothes' && !i.sample);
+    const rows = (await env.DB.prepare('SELECT data FROM items').all()).results.map(r => JSON.parse(r.data)).filter(i => isClothes(i) && !i.sample);
     const lines = rows.map(i => [i.id, CATS[i.cat] || '', i.name, i.color && 'สี ' + i.color, i.brand && 'ยี่ห้อ ' + i.brand, i.photo ? 'มีรูป' : 'ไม่มีรูป'].filter(Boolean).join(' | ')).join('\n').slice(0, 50000);
     const r = await aiJSON(env, `คุณเป็นสไตลิสต์ส่วนตัว จัดชุดสำหรับวันนี้ 1 ชุด จากเสื้อผ้าในตู้ด้านล่างเท่านั้น อ้างอิงด้วย id\nหลักการ: มีเสื้อกับท่อนล่าง และรองเท้าถ้ามี เพิ่มเข็มขัด หมวก เนกไท หรือแจ็กเก็ตเมื่อเหมาะ สีต้องเข้ากัน เลือกชิ้นที่มีรูปก่อน\nตู้เสื้อผ้า (id | หมวด | ชื่อ | รายละเอียด):\n${lines}\nตอบเป็น JSON อย่างเดียว ภาษาไทย: {"title":"ชื่อชุดสั้น ๆ","items":["id"],"why":"เหตุผล 1-2 ประโยค"}`, null);
     const o = r && (Array.isArray(r.outfits) ? r.outfits[0] : r) || {};
@@ -762,6 +763,10 @@ async function api(req, env, url) {
       const body = await req.json();
       if (!body || typeof body !== 'object') return json({ error: 'bad' }, 400);
       body.id = id;
+      if (parts[1] === 'outfits' && Array.isArray(body.items)) { // outfits hold clothes only
+        const ok = []; for (const x of body.items.slice(0, 40)) { const it = await getItem(env, String(x).slice(0, 40)); if (it && isClothes(it)) ok.push(it.id); }
+        body.items = ok;
+      }
       body.photo = await normPhoto(env, body.photo);
       if (prev && prev.photo && prev.photo !== body.photo) await dropPhoto(env, prev.photo);
       const s = JSON.stringify(body); if (s.length > 200000) return json({ error: 'too big' }, 413);
