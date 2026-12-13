@@ -301,7 +301,7 @@ $('#hs').innerHTML=[[S.items.length.toLocaleString('th-TH'),'ชิ้นใน�
 }
 
 
-const brandKey=b=>{const k=String(b||'').toLowerCase().normalize('NFKD').replace(/[̀-ͯ]/g,'').replace(/\b(by|the|official|co|ltd)\b/g,' ').replace(/[^\p{L}\p{N}]+/gu,'');return k||'_none'};
+const brandKey=b=>{const k=String(b||'').toLowerCase().normalize('NFKD').replace(/[\u0300-\u036f]/g,'').replace(/\b(by|the|official|co|ltd)\b/g,' ').replace(/[^\p{L}\p{N}]+/gu,'');return k||'_none'};
 function brandGroups(){const g={};for(const i of S.items){const k=brandKey(i.brand);const x=g[k]||(g[k]={key:k,names:{},count:0,total:0,cover:null});x.count++;x.total+=i.price||0;if(i.brand)x.names[i.brand]=(x.names[i.brand]||0)+1;if(!x.cover&&i.photo)x.cover=i}
 return Object.values(g).map(x=>({...x,name:x.key==='_none'?'ไม่ระบุแบรนด์':Object.entries(x.names).sort((a,b)=>b[1]-a[1])[0][0]})).sort((a,b)=>(a.key==='_none')-(b.key==='_none')||b.count-a.count||a.name.localeCompare(b.name))}
 function renderBrands(){const el=$('#brands');if(!S.items.length){el.innerHTML='';return}const gs=brandGroups();const sel=S.brand&&gs.find(x=>x.key===S.brand);if(S.brand&&!sel)S.brand=null;
