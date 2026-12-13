@@ -17,22 +17,30 @@ const CAT_ICON = { top: '👕', shirt: '👔', bottom: '🩳', jeans: '👖', dr
 const APP_NAME = 'แอปเก็บของ';
 // Income / expense (รายรับรายจ่าย). Items with a price count as expenses in the category 'items' unless a money entry is linked to them.
 const MONEY = {
-  expense: { name: 'รายจ่าย', icon: '💸', cats: { food: 'อาหาร/เครื่องดื่ม', transport: 'เดินทาง', shopping: 'ช้อปปิ้ง', bills: 'ค่าบ้าน/ค่าน้ำไฟ/บิล', health: 'สุขภาพ', fun: 'บันเทิง/ท่องเที่ยว', family: 'ครอบครัว/ให้คนอื่น', work: 'งาน/ธุรกิจ', xother: 'อื่น ๆ' } },
+  expense: { name: 'รายจ่าย', icon: '💸', cats: { food: 'อาหาร/เครื่องดื่ม', transport: 'เดินทาง', shopping: 'ช้อปปิ้ง', bills: 'ค่าบ้าน/น้ำไฟ/โทรศัพท์', insurance: 'ประกัน', debt: 'ผ่อน/ชำระหนี้', transfer: 'โอนให้คน', health: 'สุขภาพ', fun: 'บันเทิง/ท่องเที่ยว', family: 'ครอบครัว/ทำบุญ', work: 'งาน/ธุรกิจ', xother: 'อื่น ๆ' } },
   income: { name: 'รายรับ', icon: '💰', cats: { salary: 'เงินเดือน', sales: 'ขายของ/รายได้ธุรกิจ', bonus: 'โบนัส/ของขวัญ', refund: 'เงินคืน', invest: 'ดอกเบี้ย/ลงทุน', iother: 'อื่น ๆ' } },
 };
-const MCAT_ICON = { food: '🍜', transport: '🚗', shopping: '🛍️', bills: '🧾', health: '💊', fun: '🎬', family: '👪', work: '🗂️', xother: '📌', salary: '💼', sales: '🏷️', bonus: '🎁', refund: '↩️', invest: '📈', iother: '💰', items: '📦' };
+const MCAT_ICON = { food: '🍜', transport: '🚗', shopping: '🛍️', bills: '🧾', insurance: '🛡️', debt: '💳', transfer: '👤', health: '💊', fun: '🎬', family: '👪', work: '🗂️', xother: '📌', salary: '💼', sales: '🏷️', bonus: '🎁', refund: '↩️', invest: '📈', iother: '💰', items: '📦' };
 const MKW = [
-  ['bills', /ค่าไฟ|ค่าน้ำ|ค่าเน็ต|อินเทอร์เน็ต|ค่าโทร|ค่าเช่า|ค่าบ้าน|ค่าห้อง|ผ่อน|บิล|ประกัน|ค่าส่วนกลาง/i],
-  ['food', /กาแฟ|ข้าว|อาหาร|ก๋วยเตี๋ยว|ชานม|ขนม|เครื่องดื่ม|มื้อ|เบียร์|ส้มตำ|หมูกระทะ|ชาบู|บุฟเฟ่ต์|grab ?food|lineman|foodpanda|coffee|starbucks|cafe|คาเฟ่/i],
+  ['insurance', /ประกัน|insurance|axa|แอกซ่า|allianz|อลิอันซ์|เมืองไทยประกัน|\baia\b|เอไอเอ|fwd|ไทยประกัน|tokio marine|วิริยะ/i],
+  ['debt', /ผ่อน|สินเชื่อ|ลีสซิ่ง|บัตรเครดิต|ชำระหนี้|เงินเทอร์โบ|เงินติดล้อ|ศรีสวัสดิ์|loan|leasing|credit card|\bktc\b|aeon|อิออน|กรุงศรีออโต้|ไทยเอซ/i],
+  ['bills', /ค่าไฟ|ค่าน้ำ|ค่าเน็ต|อินเทอร์เน็ต|ค่าโทร|ค่าเช่า|ค่าบ้าน|ค่าห้อง|บิล|ค่าส่วนกลาง|เติมเงิน|ดีแทค|dtac|\bais\b|เอไอเอส|ทรูมูฟ|truemove|true online|3bb|การไฟฟ้า|การประปา|\bmea\b|\bpea\b/i],
+  ['food', /กาแฟ|ข้าว|อาหาร|ก๋วยเตี๋ยว|ชานม|ขนม|เครื่องดื่ม|มื้อ|เบียร์|ส้มตำ|หมูกระทะ|ชาบู|บุฟเฟ่ต์|เวนดิ้ง|vending|ตู้กด|grab ?food|lineman|foodpanda|coffee|starbucks|cafe|คาเฟ่|ร้านอาหาร|\bmk\b|kfc|mcdonald|แมคโดนัลด์/i],
   ['transport', /แท็กซี่|taxi|grab|bolt|รถไฟ|bts|mrt|น้ำมัน|ทางด่วน|จอดรถ|รถเมล์|วิน|เครื่องบิน|ตั๋ว|ค่ารถ/i],
-  ['health', /ยา|หมอ|โรงพยาบาล|คลินิก|ฟิตเนส|ทำฟัน|นวด/i],
+  ['health', /(?:^|\s)ยา(?:\s|$)|ร้านยา|ค่ายา|ร้านขายยา|เภสัช|หมอ|โรงพยาบาล|คลินิก|ฟิตเนส|ทำฟัน|นวด|pharmacy|hospital|clinic/i],
   ['fun', /หนัง|netflix|spotify|youtube|disney|เกม|เที่ยว|โรงแรม|คอนเสิร์ต/i],
-  ['shopping', /shopee|lazada|ช้อป|เซเว่น|7-?11|ห้าง|ตลาด|ซื้อ/i],
-  ['family', /แม่|พ่อ|ลูก|ให้|ทำบุญ|บริจาค/i],
+  ['shopping', /shopee|lazada|ช้อป|เซเว่น|7-?11|ห้าง|ตลาด|ซื้อ|อิคาโนะ|ikea|ikano|h&m|hthai|uniqlo|zara|central|เซ็นทรัล|โลตัส|lotus|บิ๊กซี|big ?c|makro|แม็คโคร|ร้าน|truemoney/i],
+  ['family', /แม่|พ่อ|ลูก|ทำบุญ|บริจาค|วัด/i],
   ['salary', /เงินเดือน|salary/i], ['bonus', /โบนัส|ของขวัญ|อั่งเปา|รางวัล/i], ['refund', /คืนเงิน|เงินคืน|refund|cashback/i],
   ['invest', /ดอกเบี้ย|ปันผล|หุ้น|กองทุน/i], ['sales', /ขาย|ลูกค้า|ค่าจ้าง|ค่าคอม|ค่าแรง/i],
 ];
-const kwCat = (type, text) => { for (const [c, re] of MKW) if (MONEY[type].cats[c] && re.test(text || '')) return c; return ''; };
+const PERSON = /^(?:นาย|นาง|น\.ส\.|นางสาว|ด\.ช\.|ด\.ญ\.|mr\.?|mrs\.?|ms\.?|miss)\s*\S/i;
+const kwMatch = (type, text, skip) => { for (const [c, re] of MKW) if (MONEY[type].cats[c] && c !== skip && re.test(text || '')) return c; return ''; };
+// category: keywords in the user's own note, then keywords in a company payee, then the AI's pick, then a person payee = transfer
+const kwCat = (type, text, payee, aiCat) => {
+  const p = String(payee || '').trim(), person = PERSON.test(p);
+  return kwMatch(type, text) || (!person && p ? kwMatch(type, p, 'family') : '') || (aiCat && MONEY[type].cats[aiCat] && aiCat !== mOther(type) ? aiCat : '') || (type === 'expense' && person ? 'transfer' : '');
+};
 const mOther = type => type === 'income' ? 'iother' : 'xother';
 const mcatName = e => MONEY[e.type].cats[e.cat] || 'อื่น ๆ';
 const bahtX = n => '฿' + (+n || 0).toLocaleString('en-US', { maximumFractionDigits: 2 });
@@ -100,6 +108,25 @@ async function probeGemini(env) {
   try { const r = await geminiJSON(env, 'ทดสอบการเชื่อมต่อ ตอบเป็น JSON อย่างเดียว: {"ok":true,"say":"สวัสดี"}', null); await kvSet(env, 'gemini_probe', JSON.stringify({ ok: !!(r && r.ok), at: Date.now(), say: S2(r && r.say).slice(0, 20) })); }
   catch (e) { await kvSet(env, 'gemini_probe', JSON.stringify({ ok: false, at: Date.now(), err: String(e && e.message || e).slice(0, 60) })); }
 }
+// re-read slips listed in kv 'reread' (ids), one at a time; only date/time (and amount when missing, category when 'other') are updated
+async function rereadSlips(env) {
+  let ids = []; try { ids = JSON.parse(await kvGet(env, 'reread') || '[]'); } catch (e) {}
+  if (!ids.length) return;
+  await kvSet(env, 'reread', '[]');
+  for (const id of ids.slice(0, 20)) {
+    const e = await getMoney(env, id); if (!e || !e.photo) continue;
+    const img = await photoBytes(env, e.photo); if (!img) continue;
+    try {
+      const a = await aiRead(env, IDENTIFY(''), img); const r = a.data || {};
+      const w = slipWhen({ ...r, ref: e.ref || r.ref }, e.created || Date.now());
+      e.date = w.date; e.time = w.time; e.date_from = w.from; e.ai_by = a.by; e.reread_at = Date.now();
+      const amt = parseFloat(String(r.amount ?? '').replace(/[^\d.]/g, '')); if (!(e.amount > 0) && amt > 0) e.amount = amt;
+      if (e.cat === mOther(e.type)) e.cat = kwCat(e.type, e.note, e.payee, S2(r.money_cat)) || e.cat;
+      await putRow(env, 'money', e);
+    } catch (err) { console.log('reread', id, String(err && err.message).slice(0, 60)); }
+    await sleep(1500);
+  }
+}
 async function gemmaJSON(env, prompt, image) {
   const content = [{ type: 'text', text: prompt }];
   if (image) content.push({ type: 'image_url', image_url: { url: `data:${image.mime};base64,${b64(image.bytes)}` } });
@@ -112,13 +139,20 @@ async function gemmaJSON(env, prompt, image) {
   return parseAI(out && out.choices ? out.choices[0].message.content : (out && out.response));
 }
 // Gemini first when its key is set; any Gemini error falls back to Workers AI Gemma so nothing breaks.
-async function aiJSON(env, prompt, image) {
+const sleep = ms => new Promise(r => setTimeout(r, ms));
+// Gemini first (retries on rate limit / server busy), Workers AI Gemma as the fallback. Returns { data, by }.
+async function aiRead(env, prompt, image) {
   if (env.GEMINI_API_KEY) {
-    try { const r = await geminiJSON(env, prompt, image); await kvSet(env, 'ai_last', JSON.stringify({ by: 'gemini', at: Date.now() })); return r; }
-    catch (e) { const m = String(e && e.message || e).slice(0, 60); console.log('gemini fallback', m); await kvSet(env, 'ai_last', JSON.stringify({ by: 'gemma', at: Date.now(), gemini_error: m })).catch(() => {}); }
+    let m = '';
+    for (let i = 0; i < 4; i++) {
+      try { const data = await geminiJSON(env, prompt, image); await kvSet(env, 'ai_last', JSON.stringify({ by: 'gemini', at: Date.now(), tries: i + 1 })); return { data, by: 'gemini' }; }
+      catch (e) { m = String(e && e.message || e).slice(0, 60); if (!/_(429|500|502|503|504)$/.test(m) || i === 3) break; await sleep(1500 * 2 ** i + Math.random() * 1000); }
+    }
+    console.log('gemini fallback', m); await kvSet(env, 'ai_last', JSON.stringify({ by: 'gemma', at: Date.now(), gemini_error: m })).catch(() => {});
   }
-  return gemmaJSON(env, prompt, image);
+  return { data: await gemmaJSON(env, prompt, image), by: 'gemma' };
 }
+async function aiJSON(env, prompt, image) { return (await aiRead(env, prompt, image)).data; }
 const CAT_LIST = Object.entries(GROUPS).map(([g, v]) => `- กลุ่ม ${g} (${v.name}): ` + Object.entries(v.cats).map(([c, n]) => `${c}=${n}`).join(', ')).join('\n');
 const IDENTIFY = hint => `คุณเป็นผู้ช่วยจัดคลังของส่วนตัว ดูรูปสิ่งของที่แนบมา 1 รูป
 ข้อความที่ผู้ใช้พิมพ์มากับรูป: "${hint || ''}"
@@ -129,7 +163,7 @@ ${CAT_LIST}
 หลักเลือกกลุ่ม: เสื้อผ้า รองเท้า กระเป๋า เครื่องประดับ ใช้ clothes / ของที่ใช้ไฟฟ้าหรือแบตเตอรี่ รวมสายชาร์จ เคส อุปกรณ์เสริมของอุปกรณ์ไฟฟ้า ใช้ elec / ของอื่นทั้งหมด ใช้ goods
 หลักเลือกหมวดเสื้อผ้า: เสื้อสูท เบลเซอร์ หรือชุดสูททั้งชุด ใช้ suit กางเกงยีนส์ใช้ jeans แต่แจ็กเก็ตยีนส์ใช้ outer เสื้อเชิ้ตที่มีปกและกระดุมผ่าหน้าใช้ shirt เนกไทใช้ tie หมวกทุกแบบใช้ hat เข็มขัดใช้ belt นาฬิกาอัจฉริยะใช้ wearable ส่วนนาฬิกาธรรมดาใช้ acc
 ตอบเป็น JSON อย่างเดียว ภาษาไทย (ชื่อยี่ห้อและรุ่นเขียนตามต้นฉบับ) รูปแบบ:
-{"kind":"item|slip|unsure","name":"ชื่อสั้น ๆ เช่น แจ็กเก็ตยีนส์ทรง Type 1 หรือ iPhone 15 Pro สีดำ","group":"clothes|elec|goods","cat":"รหัสหมวดจากรายการด้านบน","brand":"หรือ null","model":"หรือ null","color":"สี","material":"เนื้อผ้า (เฉพาะเสื้อผ้า) หรือ null","style":"สไตล์ (เฉพาะเสื้อผ้า) หรือ null","serial_seen":"หมายเลขซีเรียลถ้าเห็นชัดบนป้าย กล่อง หรือหน้าจอ ไม่งั้น null","details":"2-3 ประโยค บรรยายรูปทรง จุดเด่น และการใช้งาน","confidence":"สูง|กลาง|ต่ำ","price_seen":ตัวเลขราคาที่เห็นชัดในรูป เช่น ป้ายราคาหรือหน้าร้านค้าออนไลน์ ถ้าไม่เห็นใส่ null,"currency":"สกุลเงินของราคานั้น เช่น THB USD JPY หรือ null","amount":ยอดเงินในสลิปเป็นตัวเลข หรือ null,"slip_date":"วันที่ในสลิปแบบ ค.ศ. YYYY-MM-DD (สลิปไทยมักเป็น พ.ศ. ให้ลบ 543) หรือ null","slip_time":"HH:MM หรือ null","payee":"ชื่อผู้รับเงิน หรือ null","payer":"ชื่อผู้โอน หรือ null","bank":"ธนาคารหรือแอปที่ออกสลิป หรือ null","ref":"เลขที่รายการ/เลขอ้างอิง หรือ null","direction":"out ถ้าเป็นการจ่ายหรือโอนออก in ถ้าเป็นเงินเข้า","money_cat":"ถ้าเป็นสลิปจ่ายเงิน เลือกหนึ่งรหัส: ${Object.keys(MONEY.expense.cats).join('|')}"}
+{"kind":"item|slip|unsure","name":"ชื่อสั้น ๆ เช่น แจ็กเก็ตยีนส์ทรง Type 1 หรือ iPhone 15 Pro สีดำ","group":"clothes|elec|goods","cat":"รหัสหมวดจากรายการด้านบน","brand":"หรือ null","model":"หรือ null","color":"สี","material":"เนื้อผ้า (เฉพาะเสื้อผ้า) หรือ null","style":"สไตล์ (เฉพาะเสื้อผ้า) หรือ null","serial_seen":"หมายเลขซีเรียลถ้าเห็นชัดบนป้าย กล่อง หรือหน้าจอ ไม่งั้น null","details":"2-3 ประโยค บรรยายรูปทรง จุดเด่น และการใช้งาน","confidence":"สูง|กลาง|ต่ำ","price_seen":ตัวเลขราคาที่เห็นชัดในรูป เช่น ป้ายราคาหรือหน้าร้านค้าออนไลน์ ถ้าไม่เห็นใส่ null,"currency":"สกุลเงินของราคานั้น เช่น THB USD JPY หรือ null","amount":ยอดเงินในสลิปเป็นตัวเลข หรือ null,"slip_date":"วันที่ทำรายการในสลิป แปลงเป็น ค.ศ. YYYY-MM-DD (สลิปไทยใช้ พ.ศ. และเดือนย่อ เช่น 9 ธ.ค. 69 = 2026-12-09, 11 ธ.ค. 2569 = 2026-12-11) อ่านจากบรรทัดวันที่/เวลาเท่านั้น ห้ามเดา ถ้าอ่านไม่ชัดใส่ null","slip_time":"HH:MM หรือ null","payee":"ชื่อผู้รับเงิน หรือ null","payer":"ชื่อผู้โอน หรือ null","bank":"ธนาคารหรือแอปที่ออกสลิป หรือ null","ref":"เลขที่รายการ/เลขอ้างอิง หรือ null","direction":"out ถ้าเป็นการจ่ายหรือโอนออก in ถ้าเป็นเงินเข้า","money_cat":"ถ้าเป็นสลิปจ่ายเงิน เลือกหนึ่งรหัส: ${Object.entries(MONEY.expense.cats).map(([c, n]) => c + '=' + n).join(', ')} (โอนให้บุคคลที่มีคำนำหน้า นาย นาง น.ส. ใช้ transfer ถ้าไม่รู้ว่าโอนเพื่ออะไร เบี้ยประกันใช้ insurance บริษัทสินเชื่อ/บัตรเครดิตใช้ debt เติมเงินมือถือใช้ bills)"}
 เรื่องราคา: ใส่เฉพาะเมื่อเห็นตัวเลขราคาในรูปชัด ๆ ห้ามเดาราคาจากยี่ห้อหรือรุ่น
 เรื่องสลิป: ถ้าเป็นสิ่งของให้ช่องของสลิปเป็น null ถ้าเป็นสลิปให้ช่องของสิ่งของเป็น null ถ้าไม่แน่ใจให้กรอกทั้งสองแบบ ห้ามใส่เลขบัญชี เลขพร้อมเพย์ หรือเบอร์โทรในช่องใดเลย แม้จะถูกปิดบางส่วน`;
 const S2 = v => (v == null || v === 'null') ? '' : String(v).trim();
@@ -302,7 +336,7 @@ async function onUpdate(env, u, origin) {
       if (!raw) { await say(env, chat, 'รูปนั้นบันทึกไปแล้ว หรือหมดอายุแล้วครับ'); return; }
       await env.DB.prepare('DELETE FROM kv WHERE k=?').bind('askp:' + id).run();
       const a = JSON.parse(raw);
-      if (v === 'slip') await saveSlip(env, chat, a.r, a.photo, a.caption); else await saveItem(env, chat, a.photo, a.r, a.caption);
+      if (v === 'slip') await saveSlip(env, chat, a.r, a.photo, a.caption, a.ts); else await saveItem(env, chat, a.photo, a.r, a.caption);
       return;
     }
     const it = await getItem(env, id);
@@ -349,13 +383,14 @@ async function onUpdate(env, u, origin) {
     if (!img || img.bytes.length > 1800000) { await say(env, chat, '⚠️ รับรูปนี้ไม่ได้ ลองส่งเป็นรูปปกติ (ไม่ใช่ไฟล์) อีกครั้งครับ'); return; }
     const photo = await savePhoto(env, img.bytes, img.mime);
     let r = null, aiNote = '';
-    try { r = await aiJSON(env, IDENTIFY(msg.caption), img); if (!r || typeof r !== 'object') r = null; }
+    try { const a = await aiRead(env, IDENTIFY(msg.caption), img); r = a.data && typeof a.data === 'object' ? a.data : null; if (r) r._by = a.by; }
     catch (e) { aiNote = '\n\n⚠️ AI อ่านรูปไม่สำเร็จ (อาจเกินโควตาฟรีวันนี้) บันทึกรูปไว้แล้ว แก้ข้อมูลเองได้'; }
     const kind = r ? S2(r.kind).toLowerCase() : '';
-    if (r && (kind === 'slip' || (kind === 'unsure' && /สลิป|slip|โอน/i.test(msg.caption || '')))) { await saveSlip(env, chat, r, photo, msg.caption); return; }
+    const msgTs = (msg.date || 0) * 1000 || Date.now();
+    if (r && (kind === 'slip' || (kind === 'unsure' && /สลิป|slip|โอน/i.test(msg.caption || '')))) { await saveSlip(env, chat, r, photo, msg.caption, msgTs); return; }
     if (r && kind === 'unsure') {
       const pid = rid(6);
-      await kvSet(env, 'askp:' + pid, JSON.stringify({ photo, r, caption: msg.caption || '' }));
+      await kvSet(env, 'askp:' + pid, JSON.stringify({ photo, r, caption: msg.caption || '', ts: msgTs }));
       await say(env, chat, '🤔 รูปนี้เป็นสลิปโอนเงิน หรือเป็นของที่จะเก็บเข้าคลัง?', { reply_markup: { inline_keyboard: [[{ text: '🧾 สลิป บันทึกรายจ่าย', callback_data: `p:${pid}:slip` }, { text: '📦 ของเข้าคลัง', callback_data: `p:${pid}:item` }]] } });
       return;
     }
@@ -405,6 +440,7 @@ async function saveItem(env, chat, photo, r, caption, aiNote = '') {
       if (!cur || cur === 'THB' || cur === '฿' || cur === 'บาท') { it.price = seen; it.price_src = 'photo'; }
       else it.note = (it.note ? it.note + ' ' : '') + `ราคาในรูป ${seen} ${cur.slice(0, 6)} (ยังไม่แปลงเป็นบาท)`;
     }
+    if (r._by) it.ai_by = r._by;
     const bm = [S2(r.brand), S2(r.model)].filter(Boolean).join(' ');
     it.ai = [S2(r.details), bm ? `ยี่ห้อ/รุ่นที่ AI คิดว่าเป็น: ${bm} (ความมั่นใจ${S2(r.confidence) || '-'})` : 'AI ระบุยี่ห้อ/รุ่นจากรูปไม่ได้'].filter(Boolean).join('\n').slice(0, 1200);
   }
@@ -449,6 +485,34 @@ function parseMoney(t) {
   return { type, amount, date, note, explicit: !!pre };
 }
 const noAcct = s => String(s || '').replace(/[xX*•\d][xX*•\d\- ]{5,}[xX*•\d]/g, ' ').replace(/\s+/g, ' ').trim();
+// Many Thai bank refs embed the transaction date: SCB 20261211..., KBank 016 + day-of-year + HHMMSS + letters, TrueMoney AAA + YYMMDDHHMM
+function refDate(ref, nowTs) {
+  ref = String(ref || ''); const now = new Date(nowTs + 7 * 3600e3), ok = (y, mo, d, hh = 0, mi = 0) => mo >= 1 && mo <= 12 && d >= 1 && d <= 31 && hh < 24 && mi < 60;
+  const fmt = (y, mo, d) => `${y}-${String(mo).padStart(2, '0')}-${String(d).padStart(2, '0')}`;
+  let m = /^(20\d{2})(\d{2})(\d{2})/.exec(ref);
+  if (m && ok(+m[1], +m[2], +m[3])) return { date: fmt(+m[1], +m[2], +m[3]), time: '' };
+  m = /^0\d{2}(\d{3})(\d{2})(\d{2})\d{2}[A-Z]/.exec(ref);
+  if (m && +m[1] >= 1 && +m[1] <= 366 && ok(1, 1, 1, +m[2], +m[3])) {
+    let y = now.getUTCFullYear(); const doy = Math.floor((Date.UTC(y, now.getUTCMonth(), now.getUTCDate()) - Date.UTC(y, 0, 1)) / 864e5) + 1;
+    if (+m[1] > doy) y--;
+    const d = new Date(Date.UTC(y, 0, 1) + (+m[1] - 1) * 864e5);
+    return { date: d.toISOString().slice(0, 10), time: `${m[2]}:${m[3]}` };
+  }
+  m = /^[A-Z]{2,5}(\d{2})(\d{2})(\d{2})(\d{2})(\d{2})/.exec(ref);
+  if (m && ok(2000 + +m[1], +m[2], +m[3], +m[4], +m[5])) return { date: fmt(2000 + +m[1], +m[2], +m[3]), time: `${m[4]}:${m[5]}` };
+  return null;
+}
+// date/time of a slip: the ref date wins, then the date read from the slip; never later than when the photo was sent
+function slipWhen(r, nowTs) {
+  nowTs = nowTs || Date.now();
+  const rt = S2(r.slip_time), t0 = /^\d{1,2}:\d{2}$/.test(rt) ? rt.padStart(5, '0') : '';
+  const future = (d, t) => Date.parse(`${d}T${t || '00:00'}:00+07:00`) > nowTs + 10 * 60e3;
+  const rd = refDate(r.ref, nowTs);
+  if (rd && !future(rd.date, rd.time || t0)) return { date: rd.date, time: rd.time || t0, from: 'ref' };
+  const d = normDate(r.slip_date);
+  if (d && !future(d, t0)) return { date: d, time: t0, from: 'slip' };
+  return { date: new Date(nowTs + 7 * 3600e3).toISOString().slice(0, 10), time: '', from: 'sent' };
+}
 function normDate(v) {
   const m = /(\d{4})-(\d{1,2})-(\d{1,2})/.exec(S2(v)); if (!m) return '';
   let y = +m[1]; if (y > 2400) y -= 543;
@@ -505,15 +569,16 @@ async function saveMoneyText(env, chat, mp) {
   await putRow(env, 'money', e);
   await sayMoney(env, chat, e, `✅ จด${MONEY[type].name}แล้ว`);
 }
-async function saveSlip(env, chat, r, photo, caption) {
+async function saveSlip(env, chat, r, photo, caption, msgTs) {
   const amt = parseFloat(String(r.amount ?? '').replace(/[^\d.]/g, ''));
   const type = S2(r.direction).toLowerCase() === 'in' ? 'income' : 'expense';
   const note = String(caption || '').replace(/สลิป|slip/gi, ' ').replace(/\s+/g, ' ').trim().slice(0, 120);
-  const e = { id: 'mo_' + uid(), type, amount: amt > 0 && amt < 1e8 ? amt : 0, cat: '', note, date: normDate(r.slip_date) || todayTH(), time: /^\d{1,2}:\d{2}$/.test(S2(r.slip_time)) ? S2(r.slip_time) : '',
+  const when = slipWhen(r, msgTs);
+  const e = { id: 'mo_' + uid(), type, amount: amt > 0 && amt < 1e8 ? amt : 0, cat: '', note, date: when.date, time: when.time, date_from: when.from, ai_by: r._by || '',
     payee: noAcct(type === 'income' ? S2(r.payer) : S2(r.payee)).slice(0, 80), bank: noAcct(S2(r.bank)).slice(0, 40), ref: S2(r.ref).replace(/[^\w\-]/g, '').slice(0, 40), photo, item_id: '', slip: true, via: 'telegram', created: Date.now() };
-  e.cat = (type === 'expense' && MONEY.expense.cats[S2(r.money_cat)] ? S2(r.money_cat) : '') || kwCat(type, note + ' ' + e.payee) || mOther(type);
+  e.cat = kwCat(type, note, e.payee, type === 'expense' ? S2(r.money_cat) : '') || mOther(type);
   await putRow(env, 'money', e);
-  await sayMoney(env, chat, e, e.amount ? `🧾 อ่านสลิปแล้ว บันทึกเป็น${MONEY[type].name}` : '🧾 เก็บสลิปแล้ว แต่อ่านยอดเงินไม่ได้ พิมพ์ยอดเพื่อใส่ได้เลย');
+  await sayMoney(env, chat, e, (e.amount ? `🧾 อ่านสลิปแล้ว บันทึกเป็น${MONEY[type].name}` : '🧾 เก็บสลิปแล้ว แต่อ่านยอดเงินไม่ได้ พิมพ์ยอดเพื่อใส่ได้เลย') + (when.from === 'sent' ? '\n⚠️ อ่านวันที่ในสลิปไม่ชัด ใช้วันที่ส่งรูปแทน แก้ในหน้าเว็บได้' : ''));
 }
 async function editMoney(env, chat, id, patch) {
   const e = await getMoney(env, id);
@@ -548,7 +613,7 @@ async function onMoneyCallback(env, cb, chat, k, id, v) {
     await tg(env, 'answerCallbackQuery', { callback_query_id: cb.id, text: 'ลบแล้ว' }); return;
   }
   if (k === 'mc' && MONEY[e.type].cats[v]) e.cat = v;
-  if (k === 'mt') { e.type = e.type === 'income' ? 'expense' : 'income'; e.cat = kwCat(e.type, e.note + ' ' + (e.payee || '')) || mOther(e.type); if (e.type === 'income') e.item_id = ''; }
+  if (k === 'mt') { e.type = e.type === 'income' ? 'expense' : 'income'; e.cat = kwCat(e.type, e.note, e.payee) || mOther(e.type); if (e.type === 'income') e.item_id = ''; }
   if (k === 'ml' && v && await getItem(env, v)) e.item_id = v;
   await putRow(env, 'money', e);
   await tg(env, 'editMessageText', { chat_id: chat, message_id: cb.message.message_id, text: moneySummary(e), parse_mode: 'HTML', reply_markup: moneyKeyboard(e, null) });
@@ -582,6 +647,7 @@ export default {
         ctx.waitUntil(onUpdate(env, u, origin).catch(e => console.log('update error', e && e.stack)));
         ctx.waitUntil(ensureBotProfile(env).catch(e => console.log('profile error', e && e.message)));
         ctx.waitUntil(probeGemini(env).catch(() => {}));
+        ctx.waitUntil(rereadSlips(env).catch(() => {}));
         return new Response('ok');
       }
       if (url.pathname === '/setup') {
@@ -600,7 +666,7 @@ export default {
         if (!ph) return new Response('not found', { status: 404 });
         return new Response(ph.bytes, { headers: { 'content-type': ph.mime, 'cache-control': 'private, max-age=31536000, immutable' } });
       }
-      if (url.pathname === '/api/all') ctx.waitUntil(probeGemini(env).catch(() => {}));
+      if (url.pathname === '/api/all') { ctx.waitUntil(probeGemini(env).catch(() => {})); ctx.waitUntil(rereadSlips(env).catch(() => {})); }
       if (url.pathname.startsWith('/api/')) return api(req, env, url);
       if (url.pathname === '/' || url.pathname === '/index.html') {
         return new Response(PAGE, { headers: { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-store', 'referrer-policy': 'no-referrer', 'x-frame-options': 'DENY' } });

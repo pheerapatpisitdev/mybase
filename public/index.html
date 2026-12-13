@@ -273,7 +273,10 @@ sport:'M12 3.5a8.5 8.5 0 1 0 0 17 8.5 8.5 0 0 0 0-17zM12 3.5c-3 3-3 14 0 17M12 3
 books:'M4 5.5c2.5-1.3 5.5-1.3 8 0v14c-2.5-1.3-5.5-1.3-8 0zM12 5.5c2.5-1.3 5.5-1.3 8 0v14c-2.5-1.3-5.5-1.3-8 0z',
 gother:'M3.5 7.5L12 3.5l8.5 4v9L12 20.5l-8.5-4zM3.5 7.5L12 11.5l8.5-4M12 11.5v9',
 car:'M4 16.5V12l2-5h12l2 5v4.5zM4 12h16M7 16.5V19M17 16.5V19M7.5 14h.01M16.5 14h.01',
-bill:'M6 3h12v18l-3-2-3 2-3-2-3 2zM9 8h6M9 12h6'};
+bill:'M6 3h12v18l-3-2-3 2-3-2-3 2zM9 8h6M9 12h6',
+shield:'M12 3l7.5 3v6c0 4.5-3.2 7.7-7.5 9-4.3-1.3-7.5-4.5-7.5-9V6z',
+card:'M3 6.5h18v11H3zM3 10h18M6.5 14.5h3',
+user:'M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM4.5 20.5a7.5 7.5 0 0 1 15 0'};
 const ic=(n,c='i')=>`<svg class="${c}" viewBox="0 0 24 24" aria-hidden="true"><path d="${IC[n]||IC.other}"/></svg>`;
 // Groups drive the whole page: add a group here ([id, name, icon, categories]) and the switch, filters and forms pick it up.
 const GROUPS=[
@@ -288,7 +291,7 @@ const gName=g=>grp(g)[1];
 const gLast=g=>{const c=gCats(g);return c[c.length-1][0]};
 const gOf=i=>GROUPS.some(g=>g[0]===i.group)?i.group:(GROUP_OF[i.cat]||'clothes');
 // Income / expense. Items with a price count as expenses ('items') unless a money entry is linked to them.
-const MONEY={expense:['รายจ่าย',[['food','อาหาร/เครื่องดื่ม','kitchen'],['transport','เดินทาง','car'],['shopping','ช้อปปิ้ง','bag'],['bills','ค่าบ้าน/ค่าน้ำไฟ/บิล','bill'],['health','สุขภาพ','personal'],['fun','บันเทิง/ท่องเที่ยว','spark'],['family','ครอบครัว/ให้คนอื่น','home'],['work','งาน/ธุรกิจ','computer'],['xother','อื่น ๆ','other']]],
+const MONEY={expense:['รายจ่าย',[['food','อาหาร/เครื่องดื่ม','kitchen'],['transport','เดินทาง','car'],['shopping','ช้อปปิ้ง','bag'],['bills','ค่าบ้าน/น้ำไฟ/โทรศัพท์','bill'],['insurance','ประกัน','shield'],['debt','ผ่อน/ชำระหนี้','card'],['transfer','โอนให้คน','user'],['health','สุขภาพ','personal'],['fun','บันเทิง/ท่องเที่ยว','spark'],['family','ครอบครัว/ทำบุญ','home'],['work','งาน/ธุรกิจ','computer'],['xother','อื่น ๆ','other']]],
 income:['รายรับ',[['salary','เงินเดือน','coin'],['sales','ขายของ/รายได้ธุรกิจ','other'],['bonus','โบนัส/ของขวัญ','spark'],['refund','เงินคืน','repeat'],['invest','ดอกเบี้ย/ลงทุน','chart'],['iother','อื่น ๆ','coin']]]};
 const mType=t=>t==='income'?'income':'expense';
 const mCat=(t,c)=>c==='items'?['items','ซื้อของเข้าคลัง','gother']:(MONEY[mType(t)][1].find(x=>x[0]===c)||MONEY[mType(t)][1].slice(-1)[0]);
@@ -612,7 +615,7 @@ openSheet(m?'แก้ไขรายการ':'จดรายรับรา�
 <div id="mlink" ${t0==='expense'?'':'hidden'}><label class="f" for="m-l">ผูกกับของในคลัง (จะไม่นับซ้ำ)</label><select id="m-l" name="item_id"><option value="">ไม่ผูก</option>${its.map(i=>`<option value="${esc(i.id)}" ${e.item_id===i.id?'selected':''}>${esc(i.name.slice(0,40))} · ${bahtX(i.price)} · ${fdate(i.date)}</option>`).join('')}</select></div>
 <span class="lb">รูปสลิป (ไม่ใส่ก็ได้)</span>
 ${pickHtml(e.photo,'รูปสลิป')}
-<p class="note">ไม่ต้องใส่เลขบัญชี</p>
+<p class="note">ไม่ต้องใส่เลขบัญชี${e.date_from==='sent'?' · อ่านวันที่ในสลิปไม่ชัด ตอนนี้ใช้วันที่ส่งรูป ตรวจและแก้ได้':''}${e.ai_by?' · อ่านสลิปโดย '+(e.ai_by==='gemini'?'Gemini':'AI ของ Cloudflare'):''}</p>
 <div class="acts">${m?`<button type="button" class="btn dan" data-act="del-money" data-id="${esc(e.id)}">${ic('trash')}ลบ</button>`:''}<button class="btn pri" type="submit" id="msave">${ic('check')}บันทึก</button></div></form>`);
 bindPhoto(e.photo,'รูปสลิป');
 const drawC=(t,c)=>{$('#mcpick').innerHTML=MONEY[t][1].map(x=>`<label class="cp"><input type="radio" name="cat" value="${x[0]}" ${c===x[0]?'checked':''}>${ic(x[2])}<span>${x[1]}</span></label>`).join('');$('#mlink').hidden=t!=='expense';$('#m-pl').textContent=t==='income'?'ผู้โอน':'ผู้รับเงิน'};
