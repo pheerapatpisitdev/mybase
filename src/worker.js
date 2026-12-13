@@ -839,10 +839,8 @@ async function api(req, env, url) {
     const [a, b, c] = await env.DB.batch([env.DB.prepare('SELECT data FROM items'), env.DB.prepare('SELECT data FROM outfits'), env.DB.prepare('SELECT data FROM money')]);
     return json({ items: a.results.map(r => JSON.parse(r.data)), outfits: b.results.map(r => JSON.parse(r.data)), money: c.results.map(r => JSON.parse(r.data)), profile: await getProfile(env) });
   }
-  if (parts[1] === 'all' && m === 'DELETE') {
-    await env.DB.batch([env.DB.prepare('DELETE FROM items'), env.DB.prepare('DELETE FROM outfits'), env.DB.prepare('DELETE FROM money'), env.DB.prepare('DELETE FROM photos'), env.DB.prepare('DELETE FROM pending')]);
-    return json({ ok: true });
-  }
+  // wipe-all removed (13 Dec): the page is public, so nobody can erase everything in one call
+  if (parts[1] === 'all' && m === 'DELETE') return json({ error: 'removed' }, 410);
   if ((parts[1] === 'items' || parts[1] === 'outfits' || parts[1] === 'money') && parts[2]) {
     const id = decodeURIComponent(parts[2]).slice(0, 40);
     const old = await env.DB.prepare(`SELECT data FROM ${parts[1]} WHERE id=?`).bind(id).first();

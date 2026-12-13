@@ -292,7 +292,6 @@ label.f,.lb{display:block;font-size:14px;color:var(--mute);margin:14px 0 5px}
 <div class="panel"><h2>ย้ายข้อมูลจากแอปเดิม</h2><p>ถ้าเคยบันทึกไว้ในแอปตู้เสื้อผ้าแบบเก็บในเครื่อง ให้กด "ดาวน์โหลดไฟล์สำรอง" ในแอปเดิม แล้วเลือกไฟล์นั้นที่นี่ รูปจะถูกอัปโหลดขึ้นคลาวด์ด้วย</p><div class="btns"><label class="btn pri" id="imlb"><input type="file" id="im" accept=".json,application/json" class="vh"></label></div></div>
 <div class="panel"><h2>สำรองข้อมูล</h2><p>ได้ไฟล์ .json รายการของและชุดทั้งหมด (รูปยังอยู่บนคลาวด์)</p><div class="btns"><button class="btn sec" id="dl"></button><button class="btn sec" id="cp"></button></div></div>
 <div class="panel"><h2>ข้อมูลตัวอย่าง</h2><p>ลองใส่เสื้อผ้าและชุดตัวอย่างเพื่อดูว่าแอปทำงานอย่างไร ลบออกได้ทีหลัง</p><div class="btns" id="sampbtns"></div></div>
-<div class="panel"><h2>ล้างข้อมูลทั้งหมด</h2><p>ลบของ ชุด รายรับรายจ่าย และรูปทั้งหมดบนคลาวด์ ย้อนกลับไม่ได้</p><div class="btns"><button class="btn dan" id="wipe"></button></div></div>
 </section>
 </main>
 <button class="fab" id="fab"></button>
@@ -599,7 +598,6 @@ function renderBackup(){
 $('#dl').innerHTML=`${ic('save')}ดาวน์โหลดไฟล์สำรอง`;
 $('#cp').innerHTML=`${ic('copy')}คัดลอกข้อมูล`;
 $('#imlb').lastChild.nodeType===3||$('#imlb').insertAdjacentHTML('beforeend',`${ic('repeat')}เลือกไฟล์สำรองจากแอปเดิม`);
-$('#wipe').innerHTML=`${ic('trash')}ล้างทั้งหมด`;
 const hs=S.items.some(i=>i.sample)||S.outfits.some(o=>o.sample);
 $('#sampbtns').innerHTML=hs?`<button class="btn dan" data-act="rm-sample">${ic('trash')}ลบข้อมูลตัวอย่าง</button>`:`<button class="btn sec" data-act="sample">${ic('plus')}ใส่ข้อมูลตัวอย่าง</button>`;
 const tgN=S.items.filter(i=>i.via==='telegram').length;
@@ -870,7 +868,6 @@ window.addEventListener('hashchange',go);
 $('#dl').addEventListener('click',async()=>{try{await DL.save({filename:`wardrobe-backup-${today()}.json`,data:dump()});toast('บันทึกไฟล์สำรองแล้ว')}catch(e){toast('ยังไม่ได้บันทึกไฟล์ ลองคัดลอกข้อมูลแทน')}});
 $('#cp').addEventListener('click',async()=>{try{await navigator.clipboard.writeText(dump());toast('คัดลอกแล้ว')}catch(e){toast('คัดลอกไม่ได้ในเบราว์เซอร์นี้')}});
 $('#im').addEventListener('change',async e=>{const f=e.target.files[0];if(!f)return;await importText(await f.text());e.target.value=''});
-$('#wipe').addEventListener('click',e=>arm(e.currentTarget,'แตะอีกครั้งเพื่อล้างทั้งหมด',async()=>{try{await api('all',{method:'DELETE'});S.items=[];S.outfits=[];S.money=[];render();toast('ล้างข้อมูลแล้ว')}catch(err){toast('ล้างไม่สำเร็จ ลองใหม่อีกครั้ง')}}));
 document.addEventListener('visibilitychange',async()=>{if(document.visibilityState==='visible'&&KEY&&!$('#ov').classList.contains('open')){try{await loadAll();render()}catch(e){}}});
 
 
