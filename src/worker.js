@@ -127,6 +127,32 @@ async function rereadSlips(env) {
     await sleep(1500);
   }
 }
+/* ---------------- Try-on images (Gemini image model, only when the user presses the button) ---------------- */
+async function getProfile(env) { let p = {}; try { p = JSON.parse(await kvGet(env, 'profile') || '{}'); } catch (e) {} return { height: '', weight: '', gender: '', photo: '', ...p }; }
+async function tryOn(env, itemIds) {
+  if (!env.GEMINI_API_KEY) return { error: 'no_key' };
+  const prof = await getProfile(env);
+  const items = []; for (const id of (itemIds || []).slice(0, 8)) { const it = await getItem(env, String(id).slice(0, 40)); if (it) items.push(it); }
+  if (!items.length) return { error: 'no_items' };
+  const parts = [];
+  const person = prof.photo ? await photoBytes(env, prof.photo) : null;
+  const body = [prof.gender === 'female' ? 'female' : prof.gender === 'male' ? 'male' : '', prof.height ? `about ${+prof.height} cm tall` : '', prof.weight ? `about ${+prof.weight} kg` : ''].filter(Boolean).join(', ');
+  const list = items.map((it, n) => `${n + 1}. ${it.name}${it.color ? ', colour ' + it.color : ''}${it.brand ? ', ' + it.brand : ''}`).join('\n');
+  parts.push({ text: `Create one realistic, full-body fashion photo, portrait orientation (3:4), of ${person ? 'the person in the FIRST image (keep their face, skin tone, hair and identity exactly)' : 'an adult person'}${body ? ' with this body: ' + body : ''}, standing naturally, wearing all of the following clothing items together as one outfit. Each item is shown in its own reference image after ${person ? 'the person photo' : 'this text'}, in this order:\n${list}\nCopy each garment faithfully: same colour, pattern, cut, fabric texture and details. Do not add other garments, logos or text. Plain light background, soft natural light, whole body visible from head to shoes.` });
+  if (person) parts.push({ inline_data: { mime_type: person.mime, data: b64(person.bytes) } });
+  for (const it of items) { const ph = it.photo && await photoBytes(env, it.photo); if (ph) parts.push({ inline_data: { mime_type: ph.mime, data: b64(ph.bytes) } }); }
+  const model = String(env.GEMINI_IMAGE_MODEL || 'gemini-3.1-flash-image').replace(/[^\w.\-]/g, '');
+  const call = gc => fetch(`https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`, { method: 'POST', headers: { 'content-type': 'application/json', 'x-goog-api-key': env.GEMINI_API_KEY }, body: JSON.stringify({ contents: [{ role: 'user', parts }], generationConfig: gc }) });
+  let r = await call({ responseModalities: ['TEXT', 'IMAGE'], imageConfig: { aspectRatio: '3:4' } });
+  if (r.status === 400) r = await call({ responseModalities: ['TEXT', 'IMAGE'] });
+  for (let i = 0; (r.status === 429 || r.status === 503) && i < 2; i++) { await sleep(3000 * (i + 1)); r = await call({ responseModalities: ['TEXT', 'IMAGE'] }); }
+  if (!r.ok) { console.log('tryon http', r.status); return { error: r.status === 404 ? 'model_unavailable' : r.status === 429 ? 'busy' : r.status === 400 || r.status === 403 ? 'model_unavailable' : 'failed', status: r.status }; }
+  const d = await r.json();
+  const ps = (d.candidates && d.candidates[0] && d.candidates[0].content && d.candidates[0].content.parts) || [];
+  const im = ps.filter(p => !p.thought).map(p => p.inlineData || p.inline_data).filter(Boolean).pop();
+  if (!im || !im.data) { console.log('tryon no image', d.candidates && d.candidates[0] && d.candidates[0].finishReason); return { error: 'no_image' }; }
+  return { image: `data:${im.mimeType || im.mime_type || 'image/png'};base64,${im.data}`, used_photo: !!person };
+}
 async function gemmaJSON(env, prompt, image) {
   const content = [{ type: 'text', text: prompt }];
   if (image) content.push({ type: 'image_url', image_url: { url: `data:${image.mime};base64,${b64(image.bytes)}` } });
@@ -381,6 +407,13 @@ async function onUpdate(env, u, origin) {
     await tg(env, 'sendChatAction', { chat_id: chat, action: 'typing' });
     const img = await tgFile(env, fileId);
     if (!img || img.bytes.length > 1800000) { await say(env, chat, '⚠️ รับรูปนี้ไม่ได้ ลองส่งเป็นรูปปกติ (ไม่ใช่ไฟล์) อีกครั้งครับ'); return; }
+    if (/^\s*(?:รูปผม|รูปฉัน|รูปตัวเอง|รูปของผม|รูปหนู)\s*$/i.test(msg.caption || '')) {
+      const prof = await getProfile(env);
+      const old = prof.photo; prof.photo = await savePhoto(env, img.bytes, img.mime); await kvSet(env, 'profile', JSON.stringify(prof));
+      if (old && old !== prof.photo) await dropPhoto(env, old);
+      await say(env, chat, '✅ เก็บรูปของคุณแล้ว ใช้สร้างรูปตอนใส่ชุดในหน้าเว็บ (ปุ่ม ดูตอนใส่)\nรูปนี้เก็บเป็นส่วนตัว และส่งให้ Gemini เฉพาะตอนคุณกดสร้างรูปเท่านั้น ไม่ได้บันทึกเป็นเสื้อผ้า');
+      return;
+    }
     const photo = await savePhoto(env, img.bytes, img.mime);
     let r = null, aiNote = '';
     try { const a = await aiRead(env, IDENTIFY(msg.caption), img); r = a.data && typeof a.data === 'object' ? a.data : null; if (r) r._by = a.by; }
@@ -674,7 +707,7 @@ async function api(req, env, url) {
   const m = req.method;
   if (parts[1] === 'all' && m === 'GET') {
     const [a, b, c] = await env.DB.batch([env.DB.prepare('SELECT data FROM items'), env.DB.prepare('SELECT data FROM outfits'), env.DB.prepare('SELECT data FROM money')]);
-    return json({ items: a.results.map(r => JSON.parse(r.data)), outfits: b.results.map(r => JSON.parse(r.data)), money: c.results.map(r => JSON.parse(r.data)) });
+    return json({ items: a.results.map(r => JSON.parse(r.data)), outfits: b.results.map(r => JSON.parse(r.data)), money: c.results.map(r => JSON.parse(r.data)), profile: await getProfile(env) });
   }
   if (parts[1] === 'all' && m === 'DELETE') {
     await env.DB.batch([env.DB.prepare('DELETE FROM items'), env.DB.prepare('DELETE FROM outfits'), env.DB.prepare('DELETE FROM money'), env.DB.prepare('DELETE FROM photos'), env.DB.prepare('DELETE FROM pending')]);
@@ -699,6 +732,21 @@ async function api(req, env, url) {
       await putRow(env, parts[1], body);
       return json({ ok: true, photo: body.photo });
     }
+  }
+  if (parts[1] === 'profile' && m === 'PUT') {
+    const body = await req.json().catch(() => null); if (!body) return json({ error: 'bad' }, 400);
+    const prof = await getProfile(env);
+    const h = parseFloat(body.height), wt = parseFloat(body.weight);
+    prof.height = h > 50 && h < 260 ? h : ''; prof.weight = wt > 20 && wt < 300 ? wt : ''; prof.gender = ['male', 'female'].includes(body.gender) ? body.gender : '';
+    const np = body.photo === '' ? '' : await normPhoto(env, body.photo);
+    if (np !== prof.photo) { if (prof.photo) await dropPhoto(env, prof.photo); prof.photo = np; }
+    await kvSet(env, 'profile', JSON.stringify(prof));
+    return json({ profile: prof });
+  }
+  if (parts[1] === 'tryon' && m === 'POST') {
+    const body = await req.json().catch(() => null);
+    try { const r = await tryOn(env, body && body.items); return json(r, r.error ? 502 : 200); }
+    catch (e) { console.log('tryon error', String(e && e.message).slice(0, 80)); return json({ error: 'failed' }, 502); }
   }
   if (parts[1] === 'verify' && parts[2] && m === 'POST') {
     const it = await getItem(env, decodeURIComponent(parts[2]).slice(0, 40));

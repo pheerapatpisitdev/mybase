@@ -182,6 +182,8 @@ label.f,.lb{display:block;font-size:14px;color:var(--mute);margin:14px 0 5px}
 .look figure>span img{width:100%;height:100%;object-fit:cover}.look figure>span svg{width:40px;height:40px}
 .look figcaption{font-size:13px;line-height:1.3;margin-top:5px}.look figcaption small{display:block;color:var(--mute);font-size:12px}
 .reshuf{width:100%;margin-top:14px}
+.btns2{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.tryon img{display:block;width:100%;max-width:420px;margin:4px auto 10px;border-radius:16px}
 .opts{border:1px solid var(--line);border-radius:14px;padding:4px 12px;margin-bottom:6px}.opts summary{display:flex;align-items:center;gap:8px;min-height:44px;cursor:pointer;color:var(--tab);font-weight:500}
 .aiwait{text-align:center;padding:28px 0;color:var(--mute)}.aiwait svg{width:44px;height:44px;color:var(--tab);animation:pulse 1.4s ease-in-out infinite}
 @keyframes pulse{50%{opacity:.35;transform:scale(.9)}}
@@ -360,7 +362,8 @@ if(!r.ok)throw{code:d.error||'http',status:r.status};
 return d}
 async function put(st,v){try{const r=await api(st+'/'+encodeURIComponent(v.id),{method:'PUT',body:JSON.stringify(v)});if(r&&typeof r.photo==='string')v.photo=r.photo;return true}catch(e){if(e.code!=='unauth')toast('บันทึกขึ้นคลาวด์ไม่สำเร็จ ลองใหม่อีกครั้ง');return false}}
 async function del(st,id){try{await api(st+'/'+encodeURIComponent(id),{method:'DELETE'})}catch(e){if(e.code!=='unauth')toast('ลบบนคลาวด์ไม่สำเร็จ ลองใหม่อีกครั้ง')}}
-async function loadAll(){const d=await api('all');S.items=Array.isArray(d.items)?d.items:[];S.outfits=Array.isArray(d.outfits)?d.outfits:[];S.money=Array.isArray(d.money)?d.money:[]}
+let PROF={};
+async function loadAll(){const d=await api('all');PROF=d.profile||{};S.items=Array.isArray(d.items)?d.items:[];S.outfits=Array.isArray(d.outfits)?d.outfits:[];S.money=Array.isArray(d.money)?d.money:[]}
 const SMP={json:async(prompt,o={})=>{const d=await api('ai',{method:'POST',body:JSON.stringify({prompt,image:o.image||''})});return d.result}};
 const IMG=true;
 const DL={save:async({filename,data})=>{const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([data],{type:'application/json'}));a.download=filename;document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},1500)}};
@@ -526,7 +529,7 @@ try{let r=await SMP.json(prompt);if(r&&!Array.isArray(r))r=r.outfits;
 lastSug=(Array.isArray(r)?r:[]).slice(0,3).map(x=>({title:S2(x&&x.title).slice(0,60)||'ชุดแนะนำ',why:S2(x&&x.why).slice(0,400),items:(Array.isArray(x&&x.items)?x.items:[]).map(String).filter(byId)})).filter(x=>x.items.length);
 if(!lastSug.length)throw{code:'invalid_json'};
 seen.push(...lastSug.map(x=>x.items));
-$('#sres').innerHTML=lastSug.map((x,n)=>`<div class="sug"><h3>${esc(x.title)}</h3><div class="look">${x.items.map(id=>{const i=byId(id);return `<figure><span>${thumb(i)}</span><figcaption>${esc(i.name)}<small>${esc(catName(i.cat))}</small></figcaption></figure>`}).join('')}</div><p>${esc(x.why)}</p><button type="button" class="btn pri" data-act="use-sug" data-n="${n}">${ic('check')}บันทึกเป็นชุดวันนี้</button></div>`).join('')+`<button type="submit" class="btn sec reshuf">${ic('repeat')}สุ่มใหม่</button>`;
+$('#sres').innerHTML=lastSug.map((x,n)=>`<div class="sug"><h3>${esc(x.title)}</h3><div class="look">${x.items.map(id=>{const i=byId(id);return `<figure><span>${thumb(i)}</span><figcaption>${esc(i.name)}<small>${esc(catName(i.cat))}</small></figcaption></figure>`}).join('')}</div><p>${esc(x.why)}</p><div class="tryon" id="try${n}">${x.tryon?`<img src="${esc(x.tryon)}" alt="รูปตอนใส่ชุดนี้">`:''}</div><div class="btns2"><button type="button" class="btn sec" data-act="tryon" data-n="${n}">${ic('user')}ดูตอนใส่</button><button type="button" class="btn pri" data-act="use-sug" data-n="${n}">${ic('check')}บันทึกเป็นชุดวันนี้</button></div></div>`).join('')+`<button type="submit" class="btn sec reshuf">${ic('repeat')}สุ่มใหม่</button><p class="note">ปุ่ม ดูตอนใส่ สร้างรูปด้วย Gemini ครั้งละ 1 รูป ใช้เครดิต Gemini ของคุณทุกครั้งที่กด${PROF.photo?'':' · ใส่รูปตัวเองได้ที่เมนู รูปร่างและรูปของฉัน หรือส่งรูปเข้าบอตพร้อมคำว่า รูปผม'}</p>`;
 }catch(e){$('#sres').innerHTML=`<p class="note" style="margin-top:14px">${esc(aiErr(e))}</p>`}
 if(b.isConnected)b.disabled=false;
 };
@@ -554,7 +557,7 @@ if(S.view!=='money')lastItemsView=S.view;
 for(const v of VIEWS)$('#v-'+v[0]).hidden=S.view!==v[0];
 $('#groups').hidden=!(S.view==='closet'||S.view==='stats');renderGroups();
 const nb=v=>{const x=VIEWS.find(y=>y[0]===v[0]);return `<button data-view="${v[0]}" ${S.view===v[0]?'aria-current="page"':''}>${ic(v[2]||x[2])}${v[1]||x[1]}</button>`};
-$('#tabs').innerHTML=`<div class="nt">mYBase</div><div class="nh items">${ic('gother')}คลังของ</div>`+[['closet','ของทั้งหมด','gother'],['outfits'],['stats']].map(nb).join('')+`<button data-act="ai-style">${ic('spark')}ขอชุดวันนี้</button>`+`<div class="nh money">${ic('coin')}รายรับรายจ่าย</div>`+[['money','ภาพรวมและรายการ','coin']].map(nb).join('')+`<div class="nh misc">ตั้งค่า</div>`+[['backup','สำรองและนำเข้าข้อมูล','save']].map(nb).join('');
+$('#tabs').innerHTML=`<div class="nt">mYBase</div><div class="nh items">${ic('gother')}คลังของ</div>`+[['closet','ของทั้งหมด','gother'],['outfits'],['stats']].map(nb).join('')+`<button data-act="ai-style">${ic('spark')}ขอชุดวันนี้</button>`+`<div class="nh money">${ic('coin')}รายรับรายจ่าย</div>`+[['money','ภาพรวมและรายการ','coin']].map(nb).join('')+`<div class="nh misc">ตั้งค่า</div>`+`<button data-act="profile">${ic('user')}รูปร่างและรูปของฉัน</button>`+[['backup','สำรองและนำเข้าข้อมูล','save']].map(nb).join('');
 const fab=$('#fab');
 if(S.view==='closet'){fab.hidden=!GI().length;fab.innerHTML=ic('plus')+'เพิ่ม'+gName(S.group);fab.dataset.act='add-item'}
 else if(S.view==='outfits'){fab.hidden=!S.outfits.length;fab.innerHTML=ic('plus')+'บันทึกชุดวันนี้';fab.dataset.act='add-outfit'}
@@ -656,11 +659,27 @@ const v={...e,id:e.id||'mo_'+uid(),type:t,amount,cat:MONEY[t][1].some(x=>x[0]===
 if(!await put('money',v)){sb.disabled=false;return}
 const k=S.money.findIndex(x=>x.id===v.id);if(k>=0)S.money[k]=v;else S.money.push(v);mM=v.date.slice(0,7);closeSheet();if(S.view!=='money')location.hash='money';else render();toast(`บันทึก${MONEY[t][0]} ${bahtX(amount)} แล้ว`)};
 }
+function resizeUrl(u,max=900){return new Promise((res,rej)=>{const img=new Image();img.onload=()=>{const s=Math.min(1,max/Math.max(img.width,img.height));const c=document.createElement('canvas');c.width=Math.round(img.width*s);c.height=Math.round(img.height*s);c.getContext('2d').drawImage(img,0,0,c.width,c.height);res(c.toDataURL('image/jpeg',.85))};img.onerror=rej;img.src=u})}
+async function tryOn(btn){const n=+btn.dataset.n,x=lastSug[n];if(!x)return;const box=$('#try'+n);const old=btn.innerHTML;btn.disabled=true;btn.innerHTML='กำลังสร้างรูป...';box.innerHTML=`<div class="aiwait">${ic('user')}<p>Gemini กำลังวาดรูปตอนใส่ชุดนี้ อาจใช้เวลาครึ่งนาที</p></div>`;
+try{const d=await api('tryon',{method:'POST',body:JSON.stringify({items:x.items})});x.tryon=await resizeUrl(d.image);box.innerHTML=`<img src="${x.tryon}" alt="รูปตอนใส่ชุดนี้">${d.used_photo?'':'<p class="note">ยังไม่มีรูปคุณ ใช้คนทั่วไปตามรูปร่างที่ตั้งไว้</p>'}`;btn.innerHTML=`${ic('repeat')}วาดใหม่`}
+catch(e){box.innerHTML=`<p class="note">${({model_unavailable:'key Gemini นี้ยังใช้รุ่นสร้างรูปไม่ได้ ตรวจว่าเปิดการชำระเงินในโปรเจกต์ Gemini แล้ว',busy:'Gemini ไม่ว่างชั่วคราว ลองกดใหม่อีกสักครู่',no_image:'Gemini ไม่ส่งรูปกลับมา (อาจติดตัวกรองรูป) ลองกดใหม่ หรือเปลี่ยนรูปตัวเอง',no_key:'ยังไม่ได้ใส่ key Gemini',no_items:'ไม่พบเสื้อผ้าในชุดนี้'})[e&&e.code]||'สร้างรูปไม่สำเร็จ ลองใหม่อีกครั้ง'} ชุดนี้ยังดูจากรูปเสื้อผ้าด้านบนได้</p>`;btn.innerHTML=old}
+if(btn.isConnected)btn.disabled=false}
+function profileForm(){const p=PROF||{};
+openSheet('รูปร่างและรูปของฉัน',`<form id="fp"><p class="note" style="margin-top:0">ใช้สร้างรูปตอนใส่ชุด (ปุ่ม ดูตอนใส่) รูปเก็บเป็นส่วนตัว ส่งให้ Gemini เฉพาะตอนกดสร้างรูปเท่านั้น</p>
+<div class="row2"><div><label class="f" for="p-h">ส่วนสูง (ซม.)</label><input id="p-h" name="height" inputmode="decimal" value="${esc(p.height||'')}" placeholder="170"></div><div><label class="f" for="p-w">น้ำหนัก (กก.)</label><input id="p-w" name="weight" inputmode="decimal" value="${esc(p.weight||'')}" placeholder="80"></div></div>
+<span class="lb">เพศ</span><div class="catpick" style="grid-template-columns:repeat(3,minmax(0,1fr))">${[['male','ชาย'],['female','หญิง'],['','ไม่ระบุ']].map(g=>`<label class="cp"><input type="radio" name="gender" value="${g[0]}" ${(p.gender||'')===g[0]?'checked':''}>${ic('user')}<span>${g[1]}</span></label>`).join('')}</div>
+<span class="lb">รูปตัวเอง หน้าตรง เห็นเต็มตัว ได้ผลดีที่สุด</span>${pickHtml(p.photo||'','รูปตัวเอง')}
+<p class="note">ส่งรูปเข้าบอต Telegram พร้อมพิมพ์คำว่า รูปผม ก็ได้</p>
+<div class="acts"><button class="btn pri" type="submit" id="psave">${ic('check')}บันทึก</button></div></form>`);
+bindPhoto(p.photo||'','รูปตัวเอง');
+$('#fp').onsubmit=async ev=>{ev.preventDefault();const f=new FormData(ev.target);const sb=$('#psave');sb.disabled=true;
+try{const d=await api('profile',{method:'PUT',body:JSON.stringify({height:f.get('height'),weight:f.get('weight'),gender:f.get('gender')||'',photo:curPhoto})});PROF=d.profile||PROF;closeSheet();toast('บันทึกรูปร่างและรูปแล้ว')}catch(e){sb.disabled=false;toast('บันทึกไม่สำเร็จ ลองใหม่อีกครั้ง')}};
+}
 function setGC(g,c){const f=$('#fi');if(!f)return;const gi=f.querySelector(`input[name="group"][value="${g}"]`);if(gi)gi.checked=true;
 $('#cpick').innerHTML=gCats(g).map(x=>`<label class="cp"><input type="radio" name="cat" value="${x[0]}" ${c===x[0]?'checked':''}>${ic(x[0])}<span>${x[1]}</span></label>`).join('');
 $('#elecrow').hidden=g!=='elec';$('#clothrow').hidden=g!=='clothes'}
 function outfitForm(o,date,pre){
-const e=o||{id:'',date:date||today(),items:pre?pre.items:[],photo:'',note:pre?pre.note:''};
+const e=o||{id:'',date:date||today(),items:pre?pre.items:[],photo:pre&&pre.photo||'',note:pre?pre.note:''};
 const sel=new Set(e.items.filter(byId));let fc='all';
 openSheet(o?'แก้ไขชุด':'บันทึกชุดที่ใส่',`<form id="fo">
 <label class="f" for="o-d">วันที่</label><input id="o-d" name="date" type="date" value="${esc(e.date)}" required>
@@ -740,7 +759,7 @@ else if(act==='add-outfit')outfitForm();
 else if(act==='add-money')moneyForm();
 else if(act==='del-money')arm(a,'แตะอีกครั้งเพื่อลบ',async()=>{S.money=S.money.filter(x=>x.id!==a.dataset.id);await del('money',a.dataset.id);closeSheet();render();toast('ลบรายการแล้ว')});
 else if(act==='mm-prev'||act==='mm-next'){const x=pd(mM+'-01');x.setMonth(x.getMonth()+(act==='mm-prev'?-1:1));mM=ymd(x).slice(0,7);renderMoney()}
-else if(act==='rm-photo'){curPhoto='';const lbl=$('#fo')?'รูปชุดวันนี้':$('#fm')?'รูปสลิป':'รูปของ';$('#pick').outerHTML=pickHtml('',lbl);a.remove();bindPhoto('',lbl)}
+else if(act==='rm-photo'){curPhoto='';const lbl=$('#fo')?'รูปชุดวันนี้':$('#fm')?'รูปสลิป':$('#fp')?'รูปตัวเอง':'รูปของ';$('#pick').outerHTML=pickHtml('',lbl);a.remove();bindPhoto('',lbl)}
 else if(act==='del-item')arm(a,'แตะอีกครั้งเพื่อลบ',async()=>{await removeItem(a.dataset.id);closeSheet();render();toast('ลบแล้ว')});
 else if(act==='del-outfit')arm(a,'แตะอีกครั้งเพื่อลบ',async()=>{S.outfits=S.outfits.filter(o=>o.id!==a.dataset.id);await del('outfits',a.dataset.id);closeSheet();render();toast('ลบชุดแล้ว')});
 else if(act==='sample')addSample();
@@ -748,7 +767,9 @@ else if(act==='used'){S.used=!S.used;renderCloset()}
 else if(act==='ai-id')aiIdentify(a);
 else if(act==='verify')webVerify(a);
 else if(act==='ai-style'){navOpen(false);aiStyleForm()}
-else if(act==='use-sug'){const x=lastSug[+a.dataset.n];if(x){closeSheet();outfitForm(null,today(),{items:x.items,note:x.title})}}
+else if(act==='use-sug'){const x=lastSug[+a.dataset.n];if(x){closeSheet();outfitForm(null,today(),{items:x.items,note:x.title,photo:x.tryon||''})}}
+else if(act==='tryon')tryOn(a);
+else if(act==='profile'){navOpen(false);profileForm()}
 else if(act==='m-prev'||act==='m-next'){const x=pd(stM+'-01');x.setMonth(x.getMonth()+(act==='m-prev'?-1:1));stM=ymd(x).slice(0,7);renderStats()}
 else if(act==='rm-sample')rmSample();
 });
