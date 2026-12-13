@@ -6,7 +6,8 @@
     "deploy": "wrangler deploy",
     "page": "node scripts/upload-page.mjs",
     "schema": "wrangler d1 execute wardrobe --remote --file=schema.sql",
-    "logs": "wrangler tail"
+    "logs": "wrangler tail",
+    "test": "node --test"
   },
   "devDependencies": { "wrangler": "^4" }
 }

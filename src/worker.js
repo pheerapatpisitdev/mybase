@@ -1,4 +1,5 @@
 import PAGE from '../public/index.html';
+import { S2, parseCaption, textPrice, ITEM_LABEL, parseMoney, noAcct, slipWhen } from './parse.js';
 // Wardrobe bot + API (Cloudflare Worker). Bindings: DB (D1), AI (Workers AI). Secret: TELEGRAM_BOT_TOKEN
 const MODEL = '@cf/google/gemma-4-26b-a4b-it';
 // Groups drive everything: add a new group here (name, icon, cats) and the bot + page pick it up.
@@ -122,20 +123,21 @@ async function probeGemini(env) {
 // re-read slips listed in kv 'reread' (ids), one at a time; only date/time (and amount when missing, category when 'other') are updated
 async function rereadSlips(env) {
   let ids = []; try { ids = JSON.parse(await kvGet(env, 'reread') || '[]'); } catch (e) {}
-  if (!ids.length) return;
-  await kvSet(env, 'reread', '[]');
-  for (const id of ids.slice(0, 20)) {
-    const e = await getMoney(env, id); if (!e || !e.photo) continue;
-    const img = await photoBytes(env, e.photo); if (!img) continue;
+  const t0 = Date.now();
+  while (ids.length && Date.now() - t0 < 15000) { // the rest waits for the next run (cron, every minute)
+    const id = ids[0];
     try {
-      const a = await aiRead(env, IDENTIFY(''), img); const r = a.data || {};
-      const w = slipWhen({ ...r, ref: e.ref || r.ref }, e.created || Date.now());
-      e.date = w.date; e.time = w.time; e.date_from = w.from; e.ai_by = a.by; e.reread_at = Date.now();
-      const amt = parseFloat(String(r.amount ?? '').replace(/[^\d.]/g, '')); if (!(e.amount > 0) && amt > 0) e.amount = amt;
-      if (e.cat === mOther(e.type)) e.cat = kwCat(e.type, e.note, e.payee, S2(r.money_cat)) || e.cat;
-      await putRow(env, 'money', e);
+      const e = await getMoney(env, id), img = e && e.photo && await photoBytes(env, e.photo);
+      if (img) {
+        const a = await aiRead(env, IDENTIFY(''), img); const r = a.data || {};
+        const w = slipWhen({ ...r, ref: e.ref || r.ref }, e.created || Date.now());
+        e.date = w.date; e.time = w.time; e.date_from = w.from; e.ai_by = a.by; e.reread_at = Date.now();
+        const amt = parseFloat(String(r.amount ?? '').replace(/[^\d.]/g, '')); if (!(e.amount > 0) && amt > 0) e.amount = amt;
+        if (e.cat === mOther(e.type)) e.cat = kwCat(e.type, e.note, e.payee, S2(r.money_cat)) || e.cat;
+        await putRow(env, 'money', e);
+      }
     } catch (err) { console.log('reread', id, String(err && err.message).slice(0, 60)); }
-    await sleep(1500);
+    ids.shift(); await kvSet(env, 'reread', JSON.stringify(ids));
   }
 }
 /* ---------------- Try-on images (Gemini image model, only when the user presses the button) ---------------- */
@@ -196,10 +198,10 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
 // Gemini first (retries on rate limit / server busy), Workers AI Gemma as the fallback. Returns { data, by }.
 async function aiRead(env, prompt, image) {
   if (env.GEMINI_API_KEY) {
-    let m = '';
+    let m = ''; const t0 = Date.now();
     for (let i = 0; i < 4; i++) {
       try { const data = await geminiJSON(env, prompt, image); await kvSet(env, 'ai_last', JSON.stringify({ by: 'gemini', at: Date.now(), tries: i + 1 })); return { data, by: 'gemini' }; }
-      catch (e) { m = String(e && e.message || e).slice(0, 60); if (!/_(429|500|502|503|504)$/.test(m) || i === 3) break; await sleep(1500 * 2 ** i + Math.random() * 1000); }
+      catch (e) { m = String(e && e.message || e).slice(0, 60); if (!/_(429|500|502|503|504)$/.test(m) || i === 3 || Date.now() - t0 > 12000) break; await sleep(1500 * 2 ** i + Math.random() * 1000); }
     }
     console.log('gemini fallback', m); await kvSet(env, 'ai_last', JSON.stringify({ by: 'gemma', at: Date.now(), gemini_error: m })).catch(() => {});
   }
@@ -219,7 +221,6 @@ ${CAT_LIST}
 {"kind":"item|slip|person|unsure","name":"ชื่อสั้น ๆ เช่น แจ็กเก็ตยีนส์ทรง Type 1 หรือ iPhone 15 Pro สีดำ","group":"clothes|elec|goods","cat":"รหัสหมวดจากรายการด้านบน","brand":"หรือ null","model":"หรือ null","color":"สี","material":"เนื้อผ้า (เฉพาะเสื้อผ้า) หรือ null","style":"สไตล์ (เฉพาะเสื้อผ้า) หรือ null","serial_seen":"หมายเลขซีเรียลถ้าเห็นชัดบนป้าย กล่อง หรือหน้าจอ ไม่งั้น null","details":"2-3 ประโยค บรรยายรูปทรง จุดเด่น และการใช้งาน","confidence":"สูง|กลาง|ต่ำ","price_seen":ตัวเลขราคาที่เห็นชัดในรูป เช่น ป้ายราคาหรือหน้าร้านค้าออนไลน์ ถ้าไม่เห็นใส่ null,"currency":"สกุลเงินของราคานั้น เช่น THB USD JPY หรือ null","amount":ยอดเงินในสลิปเป็นตัวเลข หรือ null,"slip_date":"วันที่ทำรายการในสลิป แปลงเป็น ค.ศ. YYYY-MM-DD (สลิปไทยใช้ พ.ศ. และเดือนย่อ เช่น 9 ธ.ค. 69 = 2026-12-09, 11 ธ.ค. 2569 = 2026-12-11) อ่านจากบรรทัดวันที่/เวลาเท่านั้น ห้ามเดา ถ้าอ่านไม่ชัดใส่ null","slip_time":"HH:MM หรือ null","payee":"ชื่อผู้รับเงิน หรือ null","payer":"ชื่อผู้โอน หรือ null","bank":"ธนาคารหรือแอปที่ออกสลิป หรือ null","ref":"เลขที่รายการ/เลขอ้างอิง หรือ null","direction":"out ถ้าเป็นการจ่ายหรือโอนออก in ถ้าเป็นเงินเข้า","money_cat":"ถ้าเป็นสลิปจ่ายเงิน เลือกหนึ่งรหัส: ${Object.entries(MONEY.expense.cats).map(([c, n]) => c + '=' + n).join(', ')} (โอนให้บุคคลที่มีคำนำหน้า นาย นาง น.ส. ใช้ transfer ถ้าไม่รู้ว่าโอนเพื่ออะไร เบี้ยประกันใช้ insurance บริษัทสินเชื่อ/บัตรเครดิตใช้ debt เติมเงินมือถือใช้ bills)"}
 เรื่องราคา: ใส่เฉพาะเมื่อเห็นตัวเลขราคาในรูปชัด ๆ ห้ามเดาราคาจากยี่ห้อหรือรุ่น
 เรื่องสลิป: ถ้าเป็นสิ่งของให้ช่องของสลิปเป็น null ถ้าเป็นสลิปให้ช่องของสิ่งของเป็น null ถ้าไม่แน่ใจให้กรอกทั้งสองแบบ ห้ามใส่เลขบัญชี เลขพร้อมเพย์ หรือเบอร์โทรในช่องใดเลย แม้จะถูกปิดบางส่วน`;
-const S2 = v => (v == null || v === 'null') ? '' : String(v).trim();
 
 /* ---------------- Web lookup (Tavily keyless, optional TAVILY_API_KEY) ---------------- */
 const CAT_EN = { top: 'shirt top', shirt: 'shirt', bottom: 'pants', jeans: 'jeans', dress: 'dress', outer: 'jacket', suit: 'suit blazer', tie: 'necktie', hat: 'hat cap', belt: 'belt', shoes: 'shoes', bag: 'bag', acc: 'accessory', other: '', phone: 'smartphone', computer: 'laptop computer', tablet: 'tablet', camera: 'camera', audio: 'headphones speaker', wearable: 'smartwatch', appliance: 'appliance', gadget: 'accessory', eother: '', home: '', kitchen: 'kitchen', personal: '', tools: 'tool', sport: 'sports', books: 'book', gother: '' };
@@ -305,20 +306,6 @@ async function pageLink(env, origin) {
   return `${origin}/`;
 }
 
-function parseCaption(t, it) {
-  t = (t || '').trim(); if (!t) return '';
-  let rest = t;
-  const used = /(?:มือสอง|มือ\s*2|second\s*hand|used)(?:\s*(\d{1,2})(?:\s*\/\s*10)?(?![\d,.]))?/i.exec(rest); if (used) { it.hand = 'used'; if (used[1]) it.cond = Math.min(10, Math.max(1, +used[1])); rest = rest.replace(used[0], ' '); }
-  const cond = /(?:สภาพ|cond(?:ition)?)\s*(\d{1,2})(?:\s*\/\s*10)?/i.exec(rest); if (cond) { it.cond = Math.min(10, Math.max(1, +cond[1])); rest = rest.replace(cond[0], ' '); }
-  if (/มือหนึ่ง|มือ\s*1|ใหม่/.test(rest)) it.hand = 'new';
-  const war = /(?:ประกัน|warranty)\s*(?:ถึง|หมด|หมดอายุ)?\s*[:：]?\s*(\d{4}-\d{2}-\d{2})/i.exec(rest); if (war) { it.warranty = war[1]; rest = rest.replace(war[0], ' '); }
-  const sn = /(?:ซีเรียล|serial|s\/n)\s*(?:no\.?|number)?\s*[:：]?\s*([A-Za-z0-9][A-Za-z0-9\-]{2,40})/i.exec(rest); if (sn) { it.serial = sn[1]; rest = rest.replace(sn[0], ' '); }
-  const lab = { 'ยี่ห้อ': 'brand', 'แบรนด์': 'brand', 'รุ่น': 'model', 'สี': 'color', 'ร้าน': 'store', 'ชื่อ': 'name', 'ผ้า': 'material', 'โน้ต': 'note' };
-  for (const [w, f] of Object.entries(lab)) { const m = new RegExp(w + '\\s*[:：]?\\s*([^,\\n]+)').exec(rest); if (m) { it[f] = m[1].trim().slice(0, 80); rest = rest.replace(m[0], ' '); } }
-  const d = /(\d{4}-\d{2}-\d{2})/.exec(rest); if (d) { it.date = d[1]; rest = rest.replace(d[0], ' '); }
-  const price = /(?:฿|ราคา\s*)?(\d[\d,]*(?:\.\d+)?)\s*(?:บาท|฿|thb)?/i.exec(rest); if (price) { it.price = parseFloat(price[1].replace(/,/g, '')) || 0; rest = rest.replace(price[0], ' '); }
-  return rest.replace(/\s+/g, ' ').trim();
-}
 
 function summary(it) {
   const lines = [
@@ -351,7 +338,8 @@ const HELP = `วิธีใช้ 👇
 ❓ /help ดูวิธีใช้`;
 
 async function onUpdate(env, u, origin) {
-  const msg = u.message || u.edited_message;
+  if (u.edited_message) return; // an edit is not a new message: handling it again would save the entry or item twice
+  const msg = u.message;
   const cb = u.callback_query;
   const from = (msg && msg.from) || (cb && cb.from);
   if (!from) return;
@@ -537,22 +525,6 @@ async function saveItem(env, chat, photo, r, caption, aiNote = '', pre = null) {
   await setPending(env, chat, it.id);
   await say(env, chat, `✅ บันทึกแล้ว${photo ? '' : ' (ยังไม่มีรูป)'}\n\n${summary(it)}${it.ai ? `\n\n🤖 <i>AI คาดเดา ยังไม่ได้ยืนยันกับเว็บ</i>` : ''}${aiNote}\n\n✏️ พิมพ์แก้ได้ เช่น <code>590</code> หรือ <code>ยี่ห้อ Uniqlo</code>${photo ? '' : '\n📷 กด แนบรูปทีหลัง แล้วส่งรูปมาได้'}`, { reply_markup: itemKeyboard(it) });
 }
-// price = the last number in the text that isn't a size/spec (55 นิ้ว, 256GB, 5000mAh ...)
-function textPrice(t) {
-  const UNIT = /^\s*(?:นิ้ว|inch|in\b|"|gb|tb|mb|mah|w\b|วัตต์|v\b|hz|ml|l\b|ลิตร|cm|ซม|mm|มม|kg|กก|g\b|กรัม|ชิ้น|ตัว|คู่|อัน|เครื่อง|ปี|เดือน|k\b|mp|core|นาที|ชม|x)/i;
-  let best = null;
-  for (const m of t.matchAll(/(?:฿|ราคา\s*)?(\d[\d,]*(?:\.\d+)?)(\s*(?:บาท|฿|thb|\.-)?)/gi)) {
-    const after = t.slice(m.index + m[0].length);
-    const marked = /฿|ราคา|บาท|thb|\.-/i.test(m[0]);
-    if (!marked && UNIT.test(after)) continue;
-    if (!marked && /[a-z\-]$/i.test(t.slice(0, m.index))) continue;
-    if (!marked && /(?:สภาพ|มือ)\s*$/.test(t.slice(0, m.index))) continue; // part of a model code like A55 or XM-5
-    const v = parseFloat(m[1].replace(/,/g, '')); if (!(v > 0)) continue;
-    if (marked) return { v, raw: m[0] };
-    best = { v, raw: m[0] };
-  }
-  return best;
-}
 async function addItemText(env, chat, text) {
   text = text.slice(0, 300);
   const pr = textPrice(text);
@@ -591,59 +563,6 @@ async function editItem(env, chat, text, p) {
 }
 
 /* ---------------- Income / expense ---------------- */
-const ITEM_LABEL = /^(?:ยี่ห้อ|แบรนด์|รุ่น|สี\s|ร้าน|ชื่อ|ผ้า|โน้ต|ซีเรียล|serial|s\/n|ประกัน|มือ|สภาพ|ราคา|used|second)/i;
-function parseMoney(t) {
-  t = String(t || '').trim(); if (!t || t.startsWith('/')) return null;
-  let type = null, date = '';
-  const pre = /^(รายรับ|รับเงิน|รับ|ได้เงิน|\+|รายจ่าย|จ่ายเงิน|จ่าย|-)(?=\s|\d|฿)\s*/.exec(t);
-  if (pre) { type = /รับ|ได้เงิน|\+/.test(pre[1]) ? 'income' : 'expense'; t = t.slice(pre[0].length); }
-  const d = /(\d{4}-\d{2}-\d{2})/.exec(t); if (d) { date = d[1]; t = t.replace(d[0], ' '); }
-  if (/เมื่อวาน/.test(t)) { date = new Date(Date.now() + 7 * 3600e3 - 864e5).toISOString().slice(0, 10); t = t.replace('เมื่อวาน', ' '); }
-  // amount = the number marked with บาท/฿, otherwise the last number in the line ("กาแฟ 2 แก้ว 120" → 120)
-  const all = [...t.matchAll(/(฿\s*)?(\d[\d,]*(?:\.\d+)?)\s*(บาท|฿|thb)?/gi)];
-  if (!all.length) return null;
-  const m = all.find(x => x[1] || x[3]) || all[all.length - 1];
-  const amount = parseFloat(m[2].replace(/,/g, ''));
-  if (!(amount > 0) || amount > 1e8) return null;
-  const note = (t.slice(0, m.index) + ' ' + t.slice(m.index + m[0].length)).replace(/\s+/g, ' ').trim().slice(0, 120);
-  return { type, amount, date, note, explicit: !!pre };
-}
-const noAcct = s => String(s || '').replace(/[xX*•\d][xX*•\d\- ]{5,}[xX*•\d]/g, ' ').replace(/\s+/g, ' ').trim();
-// Many Thai bank refs embed the transaction date: SCB 20261211..., KBank 016 + day-of-year + HHMMSS + letters, TrueMoney AAA + YYMMDDHHMM
-function refDate(ref, nowTs) {
-  ref = String(ref || ''); const now = new Date(nowTs + 7 * 3600e3), ok = (y, mo, d, hh = 0, mi = 0) => mo >= 1 && mo <= 12 && d >= 1 && d <= 31 && hh < 24 && mi < 60;
-  const fmt = (y, mo, d) => `${y}-${String(mo).padStart(2, '0')}-${String(d).padStart(2, '0')}`;
-  let m = /^(20\d{2})(\d{2})(\d{2})/.exec(ref);
-  if (m && ok(+m[1], +m[2], +m[3])) return { date: fmt(+m[1], +m[2], +m[3]), time: '' };
-  m = /^0\d{2}(\d{3})(\d{2})(\d{2})\d{2}[A-Z]/.exec(ref);
-  if (m && +m[1] >= 1 && +m[1] <= 366 && ok(1, 1, 1, +m[2], +m[3])) {
-    let y = now.getUTCFullYear(); const doy = Math.floor((Date.UTC(y, now.getUTCMonth(), now.getUTCDate()) - Date.UTC(y, 0, 1)) / 864e5) + 1;
-    if (+m[1] > doy) y--;
-    const d = new Date(Date.UTC(y, 0, 1) + (+m[1] - 1) * 864e5);
-    return { date: d.toISOString().slice(0, 10), time: `${m[2]}:${m[3]}` };
-  }
-  m = /^[A-Z]{2,5}(\d{2})(\d{2})(\d{2})(\d{2})(\d{2})/.exec(ref);
-  if (m && ok(2000 + +m[1], +m[2], +m[3], +m[4], +m[5])) return { date: fmt(2000 + +m[1], +m[2], +m[3]), time: `${m[4]}:${m[5]}` };
-  return null;
-}
-// date/time of a slip: the ref date wins, then the date read from the slip; never later than when the photo was sent
-function slipWhen(r, nowTs) {
-  nowTs = nowTs || Date.now();
-  const rt = S2(r.slip_time), t0 = /^\d{1,2}:\d{2}$/.test(rt) ? rt.padStart(5, '0') : '';
-  const future = (d, t) => Date.parse(`${d}T${t || '00:00'}:00+07:00`) > nowTs + 10 * 60e3;
-  const rd = refDate(r.ref, nowTs);
-  if (rd && !future(rd.date, rd.time || t0)) return { date: rd.date, time: rd.time || t0, from: 'ref' };
-  const d = normDate(r.slip_date);
-  if (d && !future(d, t0)) return { date: d, time: t0, from: 'slip' };
-  return { date: new Date(nowTs + 7 * 3600e3).toISOString().slice(0, 10), time: '', from: 'sent' };
-}
-function normDate(v) {
-  const m = /(\d{4})-(\d{1,2})-(\d{1,2})/.exec(S2(v)); if (!m) return '';
-  let y = +m[1]; if (y > 2400) y -= 543;
-  const ds = `${y}-${String(+m[2]).padStart(2, '0')}-${String(+m[3]).padStart(2, '0')}`;
-  const t = Date.parse(ds + 'T00:00:00Z'); if (!t || Math.abs(t - Date.now()) > 400 * 864e5) return '';
-  return ds;
-}
 function moneySummary(e) {
   return [
     `${MONEY[e.type].icon} <b>${MONEY[e.type].name} ${e.amount ? bahtX(e.amount) : '(ยังไม่มียอด)'}</b>`,
@@ -757,12 +676,11 @@ export default {
         ctx.waitUntil(onUpdate(env, u, origin).catch(e => console.log('update error', e && e.stack)));
         ctx.waitUntil(ensureBotProfile(env).catch(e => console.log('profile error', e && e.message)));
         ctx.waitUntil(probeGemini(env).catch(() => {}));
-        ctx.waitUntil(rereadSlips(env).catch(() => {}));
         return new Response('ok');
       }
       if (url.pathname === '/setup') {
         if (!env.TELEGRAM_BOT_TOKEN) return page('ยังไม่ได้ใส่ TELEGRAM_BOT_TOKEN', 'เพิ่ม secret ชื่อ TELEGRAM_BOT_TOKEN ใน Cloudflare ก่อน แล้วเปิดหน้านี้อีกครั้ง');
-        const r = await tg(env, 'setWebhook', { url: origin + '/tg', secret_token: await hookSecret(env), allowed_updates: ['message', 'edited_message', 'callback_query'], drop_pending_updates: true });
+        const r = await tg(env, 'setWebhook', { url: origin + '/tg', secret_token: await hookSecret(env), allowed_updates: ['message', 'callback_query'], drop_pending_updates: true });
         await tg(env, 'setMyCommands', { commands: BOT_COMMANDS });
         await kvSet(env, 'bot_profile_try', 0); await ensureBotProfile(env);
         const me = await tg(env, 'getMe', {});
