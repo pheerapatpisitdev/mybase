@@ -169,8 +169,8 @@ label.f,.lb{display:block;font-size:14px;color:var(--mute);margin:14px 0 5px}
 .bbar{display:flex;gap:8px;align-items:center;margin:12px 0 0;flex-wrap:wrap}
 .bbar .btn{min-height:44px;padding:0 14px;font-size:15px}
 .bsel{display:flex;align-items:center;gap:6px;background:var(--denim);color:#fff;border:0;border-radius:999px;min-height:44px;padding:0 14px;font-size:15px}
-.bgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:10px;margin-top:10px}
-.bcard{display:flex;align-items:center;gap:10px;background:var(--card);border:1px solid var(--line);border-radius:14px;padding:8px;text-align:start;width:100%}
+.bgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(140px,1fr));gap:8px;margin-top:10px}
+.bcard{display:flex;align-items:center;background:var(--card);border:1px solid var(--line);border-radius:12px;padding:10px 12px;min-height:56px;text-align:start;width:100%}
 .bcard[aria-pressed=true]{border-color:var(--acc);border-width:2px}
 .bcard i{width:48px;height:48px;flex:none;border-radius:12px;overflow:hidden;background:var(--soft);color:var(--tab);display:grid;place-items:center;font:600 18px Prompt,sans-serif;font-style:normal}
 .bcard i img{width:100%;height:100%;object-fit:cover}
@@ -306,7 +306,7 @@ function brandGroups(){const g={};for(const i of S.items){const k=brandKey(i.bra
 return Object.values(g).map(x=>({...x,name:x.key==='_none'?'ไม่ระบุแบรนด์':Object.entries(x.names).sort((a,b)=>b[1]-a[1])[0][0]})).sort((a,b)=>(a.key==='_none')-(b.key==='_none')||b.count-a.count||a.name.localeCompare(b.name))}
 function renderBrands(){const el=$('#brands');if(!S.items.length){el.innerHTML='';return}const gs=brandGroups();const sel=S.brand&&gs.find(x=>x.key===S.brand);if(S.brand&&!sel)S.brand=null;
 const ini=n=>esc(String(n).replace(/[^\p{L}\p{N}]/gu,'').slice(0,2).toUpperCase()||'?');
-el.innerHTML=`<div class="bbar"><button class="btn sec" data-act="brands" aria-expanded="${S.brandOpen}">${ic('other')}ดูตามแบรนด์ (${gs.filter(x=>x.key!=='_none').length})</button>${sel?`<button class="bsel" data-act="brand-clear" aria-label="ล้างตัวกรองแบรนด์">${esc(sel.name)} · ${sel.count} ชิ้น ${ic('x')}</button>`:''}</div>`+(S.brandOpen?`<div class="bgrid">${gs.map(x=>`<button class="bcard" data-brand="${esc(x.key)}" aria-pressed="${S.brand===x.key}"><i>${x.cover?`<img src="${esc(x.cover.photo)}" alt="" loading="lazy">`:(x.key==='_none'?ic('other'):ini(x.name))}</i><span style="min-width:0"><b>${esc(x.name)}</b><small>${x.count} ชิ้น · ${baht(x.total)}</small></span></button>`).join('')}</div>`:'')}
+el.innerHTML=`<div class="bbar"><button class="btn sec" data-act="brands" aria-expanded="${S.brandOpen}">${ic('other')}ดูตามแบรนด์ (${gs.filter(x=>x.key!=='_none').length})</button>${sel?`<button class="bsel" data-act="brand-clear" aria-label="ล้างตัวกรองแบรนด์">${esc(sel.name)} · ${sel.count} ชิ้น ${ic('x')}</button>`:''}</div>`+(S.brandOpen?`<div class="bgrid">${gs.map(x=>`<button class="bcard" data-brand="${esc(x.key)}" aria-pressed="${S.brand===x.key}"><span style="min-width:0"><b>${esc(x.name)}</b><small>${x.count} ชิ้น · ${baht(x.total)}</small></span></button>`).join('')}</div>`:'')}
 function renderCloset(){
 const {m,last}=wearMap();
 renderBrands();
