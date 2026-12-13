@@ -14,7 +14,7 @@ const groupOf = it => GROUPS[it.group] ? it.group : (GROUP_OF[it.cat] || 'clothe
 const CAT_ICON = { top: '👕', shirt: '👔', bottom: '🩳', jeans: '👖', dress: '👗', outer: '🧥', suit: '🤵', tie: '🪢', hat: '🧢', belt: '🔗', shoes: '👟', bag: '👜', acc: '💍', other: '🏷️',
   phone: '📱', computer: '💻', tablet: '📲', camera: '📷', audio: '🎧', wearable: '⌚', appliance: '🔌', gadget: '🔋', eother: '🔧',
   home: '🏠', kitchen: '🍳', personal: '🧴', tools: '🛠️', sport: '⚽', books: '📚', gother: '📦' };
-const APP_NAME = 'แอปเก็บของ';
+const APP_NAME = 'mYBase';
 // Income / expense (รายรับรายจ่าย). A separate ledger: item prices are only the value of what you own and are never counted here.
 const MONEY = {
   expense: { name: 'รายจ่าย', icon: '💸', cats: { food: 'อาหาร/เครื่องดื่ม', transport: 'เดินทาง', shopping: 'ช้อปปิ้ง', bills: 'ค่าบ้าน/น้ำไฟ/โทรศัพท์', insurance: 'ประกัน', debt: 'ผ่อน/ชำระหนี้', transfer: 'โอนให้คน', health: 'สุขภาพ', fun: 'บันเทิง/ท่องเที่ยว', family: 'ครอบครัว/ทำบุญ', work: 'งาน/ธุรกิจ', xother: 'อื่น ๆ' } },
@@ -295,7 +295,7 @@ const HELP = `วิธีใช้ 👇
 💸 จดรายจ่าย พิมพ์ เช่น <code>กาแฟ 60</code> · รายรับ <code>รับ เงินเดือน 30000</code>
 🧾 ส่งรูปสลิปโอนเงิน บอตอ่านยอด วันที่ และผู้รับ แล้วบันทึกเป็นรายจ่าย
 📊 /money สรุปรายรับรายจ่ายเดือนนี้
-🌐 /web เปิดหน้าแอปเก็บของ
+🌐 /web เปิดหน้า mYBase
 ❓ /help ดูวิธีใช้`;
 
 async function onUpdate(env, u, origin) {
@@ -310,7 +310,7 @@ async function onUpdate(env, u, origin) {
     if (msg && /^\/start/.test(msg.text || '')) {
       await kvSet(env, 'owner_id', from.id); owner = String(from.id);
       const link = await pageLink(env, origin);
-      await say(env, chat, `👋 สวัสดีครับ บอตนี้ผูกกับบัญชี Telegram ของคุณแล้ว คนอื่นใช้ไม่ได้\n\n${HELP}\n\n🔗 <a href="${link}">เปิดหน้าแอปเก็บของ</a> (ลิงก์นี้มีรหัสส่วนตัว อย่าส่งต่อ)`);
+      await say(env, chat, `👋 สวัสดีครับ บอตนี้ผูกกับบัญชี Telegram ของคุณแล้ว คนอื่นใช้ไม่ได้\n\n${HELP}\n\n🔗 <a href="${link}">เปิดหน้า mYBase</a> (ลิงก์นี้มีรหัสส่วนตัว อย่าส่งต่อ)`);
     } else if (msg) await say(env, chat, 'พิมพ์ /start เพื่อเริ่มใช้งานครับ');
     return;
   }
@@ -369,7 +369,7 @@ async function onUpdate(env, u, origin) {
   const text = (msg.text || '').trim();
   if (/^\/start|^\/help/.test(text)) { await say(env, chat, HELP); return; }
   if (/^\/money|^\/สรุป/.test(text)) { await say(env, chat, await moneyMonth(env, todayTH().slice(0, 7))); return; }
-  if (/^\/web|^\/key/.test(text)) { await say(env, chat, `🔗 <a href="${await pageLink(env, origin)}">เปิดหน้าแอปเก็บของ</a>\nลิงก์นี้มีรหัสส่วนตัว อย่าส่งต่อ`); return; }
+  if (/^\/web|^\/key/.test(text)) { await say(env, chat, `🔗 <a href="${await pageLink(env, origin)}">เปิดหน้า mYBase</a>\nลิงก์นี้มีรหัสส่วนตัว อย่าส่งต่อ`); return; }
 
   let fileId = null;
   if (msg.photo && msg.photo.length) {
@@ -600,22 +600,25 @@ async function onMoneyCallback(env, cb, chat, k, id, v) {
   await tg(env, 'answerCallbackQuery', { callback_query_id: cb.id, text: 'แก้แล้ว' });
 }
 
-const BOT_COMMANDS = [{ command: 'web', description: 'เปิดหน้าแอปเก็บของ' }, { command: 'money', description: 'สรุปรายรับรายจ่ายเดือนนี้' }, { command: 'help', description: 'วิธีใช้' }];
+const BOT_COMMANDS = [{ command: 'web', description: 'เปิดหน้า mYBase' }, { command: 'money', description: 'สรุปรายรับรายจ่ายเดือนนี้' }, { command: 'help', description: 'วิธีใช้' }];
 // one-time rename of the bot's display name/description (the @username can't be changed by API)
 async function ensureBotProfile(env) {
-  if (await kvGet(env, 'bot_profile') === '3') return;
+  if (await kvGet(env, 'bot_profile') === '4') return;
   const last = +(await kvGet(env, 'bot_profile_try') || 0);
-  if (Date.now() - last < 3600e3) return;
+  if (Date.now() - last < 5 * 60e3) return;
   await kvSet(env, 'bot_profile_try', Date.now());
   const r = await tg(env, 'setMyName', { name: APP_NAME });
   await tg(env, 'setMyShortDescription', { short_description: 'เก็บข้อมูลเสื้อผ้า อุปกรณ์ไฟฟ้า ของใช้ และจดรายรับรายจ่าย ส่งรูปหรือสลิปมาได้เลย' });
-  await tg(env, 'setMyDescription', { description: 'แอปเก็บของส่วนตัว ส่งรูปเสื้อผ้า อุปกรณ์ไฟฟ้า หรือของใช้ทั่วไปมาได้เลย AI จะช่วยแยกกลุ่ม หมวด ยี่ห้อ และรุ่นให้ ส่งสลิปหรือพิมพ์ เช่น กาแฟ 60 เพื่อจดรายจ่าย ดูทั้งหมดในหน้าเว็บด้วย /web' });
+  await tg(env, 'setMyDescription', { description: 'mYBase แอปส่วนตัว ส่งรูปเสื้อผ้า อุปกรณ์ไฟฟ้า หรือของใช้ทั่วไปมาได้เลย AI จะช่วยแยกกลุ่ม หมวด ยี่ห้อ และรุ่นให้ ส่งสลิปหรือพิมพ์ เช่น กาแฟ 60 เพื่อจดรายจ่าย ดูทั้งหมดในหน้าเว็บด้วย /web' });
   await tg(env, 'setMyCommands', { commands: BOT_COMMANDS });
-  if (r && r.ok) await kvSet(env, 'bot_profile', '3'); else console.log('setMyName', JSON.stringify(r).slice(0, 200));
+  const g = await tg(env, 'getMyName', {});
+  await kvSet(env, 'bot_name', JSON.stringify({ set_ok: !!(r && r.ok), set_err: r && !r.ok ? String(r.description || '').slice(0, 80) : '', name: g && g.result ? g.result.name : '', at: Date.now() }));
+  if (r && r.ok && g && g.result && g.result.name === APP_NAME) await kvSet(env, 'bot_profile', '4'); else console.log('setMyName', JSON.stringify(r).slice(0, 200));
 }
 
 /* ---------------- HTTP ---------------- */
 export default {
+  scheduled: (event, env, ctx) => onCron(event, env, ctx),
   async fetch(req, env, ctx) {
     const url = new URL(req.url);
     const origin = url.origin;
@@ -655,6 +658,10 @@ export default {
     } catch (e) { console.log(e && e.stack); return json({ error: 'server' }, 500); }
   }
 };
+// cron (see wrangler.toml): small upkeep so renames, the Gemini check and slip re-reads happen even when nobody is using the bot
+async function onCron(event, env, ctx) {
+  ctx.waitUntil(Promise.all([ensureBotProfile(env), probeGemini(env), rereadSlips(env)].map(p => p.catch(e => console.log('cron', e && e.message)))));
+}
 function page(t, d) { return new Response(`<!doctype html><meta charset=utf-8><meta name=viewport content="width=device-width,initial-scale=1"><body style="font:18px system-ui;padding:24px;max-width:520px;margin:auto"><h2>${t}</h2><p>${d}</p>`, { headers: { 'content-type': 'text/html; charset=utf-8' } }); }
 
 async function api(req, env, url) {
