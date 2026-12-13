@@ -33,6 +33,11 @@ h1{font-size:32px;margin:0}
 .hs div{background:rgba(255,255,255,.12);border-radius:12px;padding:8px 10px}
 .hs b{display:block;font:600 20px Prompt,sans-serif;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .hs span{font-size:13px;opacity:.9}
+.mode{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-top:12px;background:rgba(255,255,255,.12);border-radius:14px;padding:4px}
+.mode button{display:flex;align-items:center;justify-content:center;gap:6px;background:none;border:0;border-radius:11px;color:#fff;font:inherit;font-size:15px;min-height:44px;cursor:pointer;opacity:.85}
+.mode button[aria-pressed=true]{background:#fff;color:var(--denim);opacity:1;font-weight:600}
+body.money nav.tabs{display:none}
+body.money main{padding-bottom:110px}
 main{padding:14px 0 calc(130px + env(safe-area-inset-bottom))}
 .warn{background:var(--acc);color:#fff;padding:10px 14px;border-radius:12px;margin-bottom:12px;font-size:14px}
 .tools{display:flex;gap:8px}
@@ -189,6 +194,7 @@ label.f,.lb{display:block;font-size:14px;color:var(--mute);margin:14px 0 5px}
 <body>
 <header><div class="wrap">
 <div class="brand"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 7.5a2.2 2.2 0 1 1 2.2-2.2c0 1.1-2.2 1.6-2.2 3L3.2 15c-1 .8-.5 2.2.7 2.2h16.2c1.2 0 1.7-1.4.7-2.2L12 8.3"/></svg><div><h1>แอปเก็บของ</h1><p class="sub" id="sub">ส่งรูปของเข้าบอต Telegram ก็บันทึกได้เลย</p></div></div>
+<div class="mode" id="mode" role="group" aria-label="เลือกหน้า"></div>
 <div class="hs" id="hs"></div>
 </div></header>
 <main class="wrap">
@@ -318,7 +324,7 @@ const KEY_LS='wd-cloud-key';
 
 
 function lockOut(){
-document.querySelectorAll('main section').forEach(s=>s.hidden=true);$('#tabs').innerHTML='';$('#fab').hidden=true;$('#hs').innerHTML='';$('#groups').hidden=true;
+document.querySelectorAll('main section').forEach(s=>s.hidden=true);$('#tabs').innerHTML='';$('#fab').hidden=true;$('#hs').innerHTML='';$('#mode').innerHTML='';$('#groups').hidden=true;
 $('#warn').innerHTML=`<div class="empty">${ic('lock')}<h3>เปิดจากลิงก์ในบอต Telegram</h3><p>พิมพ์ <b>/web</b> ในแชตบอตแอปเก็บของของคุณ แล้วแตะลิงก์ที่บอตส่งให้ หน้านี้จะจำไว้ในเครื่องนี้</p></div>`;
 }
 async function api(path,opt={}){
@@ -343,7 +349,9 @@ function arm(btn,label,fn){if(btn.dataset.armed){fn();return}btn.dataset.armed=1
 
 
 function renderGroups(){$('#groups').innerHTML=GROUPS.map(g=>{const n=S.items.filter(i=>gOf(i)===g[0]).length;return `<button data-group="${g[0]}" aria-pressed="${S.group===g[0]}">${ic(g[2])}<span>${g[1]}</span><small>${n} ชิ้น</small></button>`}).join('')}
+function renderMode(){const mo=S.view==='money';document.body.classList.toggle('money',mo);$('#mode').innerHTML=`<button data-mode="items" aria-pressed="${!mo}">${ic('gother')}คลังของ</button><button data-mode="money" aria-pressed="${mo}">${ic('coin')}รายรับรายจ่าย</button>`;$('#sub').textContent=mo?'ส่งสลิปหรือพิมพ์ เช่น กาแฟ 60 ในบอต Telegram ก็จดได้เลย':'ส่งรูปของเข้าบอต Telegram ก็บันทึกได้เลย'}
 function renderHead(){
+if(S.view==='money'){const r=monthMoney(today().slice(0,7)),bal=r.inc-r.exp;$('#hs').innerHTML=[[bahtX(r.inc),'รายรับเดือนนี้'],[bahtX(r.exp),'รายจ่ายเดือนนี้'],[(bal<0?'-':'')+bahtX(Math.abs(bal)),'คงเหลือ']].map(x=>`<div><b>${x[0]}</b><span>${x[1]}</span></div>`).join('');return}
 const mk=today().slice(0,7);
 const total=S.items.reduce((a,i)=>a+(i.price||0),0);
 const month=S.items.filter(i=>(i.date||'').startsWith(mk)).reduce((a,i)=>a+(i.price||0),0);
@@ -511,10 +519,11 @@ $('#usage').textContent=`ตอนนี้มีของ ${S.items.length} ช
 const VIEWS=[['closet','คลังของ','gother'],['outfits','ชุดประจำวัน','cal'],['money','รายรับรายจ่าย','coin'],['stats','มูลค่า','chart'],['backup','ข้อมูล','save']];
 function render(){
 if(!KEY){lockOut();return}
-renderHead();
+renderMode();renderHead();
+if(S.view!=='money')lastItemsView=S.view;
 for(const v of VIEWS)$('#v-'+v[0]).hidden=S.view!==v[0];
 $('#groups').hidden=!(S.view==='closet'||S.view==='stats');renderGroups();
-$('#tabs').innerHTML=VIEWS.map(v=>`<button data-view="${v[0]}" ${S.view===v[0]?'aria-current="page"':''}>${ic(v[2])}${v[1]}</button>`).join('');
+$('#tabs').innerHTML=VIEWS.filter(v=>v[0]!=='money').map(v=>`<button data-view="${v[0]}" ${S.view===v[0]?'aria-current="page"':''}>${ic(v[2])}${v[1]}</button>`).join('');
 const fab=$('#fab');
 if(S.view==='closet'){fab.hidden=!GI().length;fab.innerHTML=ic('plus')+'เพิ่ม'+gName(S.group);fab.dataset.act='add-item'}
 else if(S.view==='outfits'){fab.hidden=!S.outfits.length;fab.innerHTML=ic('plus')+'บันทึกชุดวันนี้';fab.dataset.act='add-outfit'}
@@ -569,7 +578,7 @@ if(!await put('items',v)){sb.disabled=false;return}
 const k=S.items.findIndex(i=>i.id===v.id);if(k>=0)S.items[k]=v;else S.items.push(v);closeSheet();render();toast(it?'บันทึกการแก้ไขแล้ว':'เพิ่ม '+v.name+' แล้ว')};
 }
 
-let mM=null;
+let mM=null,lastItemsView='closet';
 function monthMoney(k){
 const ms=S.money.filter(e=>(e.date||'').startsWith(k));
 const inc=ms.filter(e=>e.type==='income').reduce((a,e)=>a+(+e.amount||0),0);
@@ -680,6 +689,7 @@ if(t.id==='ov'){closeSheet();return}
 const vg=t.closest('[data-view-go]');if(vg){location.hash=vg.dataset.viewGo;return}
 const v=t.closest('[data-view]');if(v){location.hash=v.dataset.view;return}
 const mb=t.closest('[data-m]');if(mb){stM=mb.dataset.m;renderStats();window.scrollTo({top:0});return}
+const md=t.closest('[data-mode]');if(md){location.hash=md.dataset.mode==='money'?'money':(lastItemsView||'closet');return}
 const gb=t.closest('[data-group]');if(gb){S.group=gb.dataset.group;S.cat='all';S.brand=null;S.brandOpen=false;S.used=false;try{localStorage.setItem('wd-group',S.group)}catch(e){}render();return}
 const bg=t.closest('[data-brand-go]');if(bg){S.brand=bg.dataset.brandGo;S.cat='all';location.hash='closet';if(S.view==='closet')render();return}
 const br=t.closest('[data-brand]');if(br){S.brand=S.brand===br.dataset.brand?null:br.dataset.brand;S.brandOpen=false;renderCloset();return}
