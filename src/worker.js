@@ -1,7 +1,7 @@
 // Wardrobe bot + API (Cloudflare Worker). Bindings: DB (D1), AI (Workers AI). Secret: TELEGRAM_BOT_TOKEN
 const MODEL = '@cf/google/gemma-4-26b-a4b-it';
-const CATS = { top: 'เสื้อ', bottom: 'กางเกง/กระโปรง', jeans: 'ยีนส์', dress: 'ชุดเดรส', outer: 'แจ็กเก็ต', suit: 'ชุดสูท', shoes: 'รองเท้า', bag: 'กระเป๋า', acc: 'เครื่องประดับ', other: 'อื่น ๆ' };
-const CAT_ICON = { top: '👕', bottom: '🩳', jeans: '👖', dress: '👗', outer: '🧥', suit: '🤵', shoes: '👟', bag: '👜', acc: '⌚', other: '🏷️' };
+const CATS = { top: 'เสื้อ', shirt: 'เสื้อเชิ้ต', bottom: 'กางเกง/กระโปรง', jeans: 'ยีนส์', dress: 'ชุดเดรส', outer: 'แจ็กเก็ต', suit: 'ชุดสูท', tie: 'เนกไท', hat: 'หมวก', shoes: 'รองเท้า', bag: 'กระเป๋า', acc: 'เครื่องประดับ', other: 'อื่น ๆ' };
+const CAT_ICON = { top: '👕', shirt: '👔', bottom: '🩳', jeans: '👖', dress: '👗', outer: '🧥', suit: '🤵', tie: '🪢', hat: '🧢', shoes: '👟', bag: '👜', acc: '⌚', other: '🏷️' };
 
 const json = (d, s = 200) => new Response(JSON.stringify(d), { status: s, headers: { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store' } });
 const rid = (n = 16) => [...crypto.getRandomValues(new Uint8Array(n))].map(b => b.toString(16).padStart(2, '0')).join('');
@@ -58,9 +58,9 @@ async function aiJSON(env, prompt, image) {
 }
 const IDENTIFY = hint => `คุณเป็นผู้ช่วยจัดตู้เสื้อผ้า ดูรูปเสื้อผ้าที่แนบมา 1 รูป
 ข้อความที่ผู้ใช้พิมพ์มากับรูป: "${hint || ''}"
-งาน: ระบุว่าเป็นเสื้อผ้าชิ้นอะไร ยี่ห้อและรุ่นเท่าที่ดูได้จากโลโก้ ป้าย หรือดีไซน์ที่เห็นชัด ถ้าเป็นเสื้อสูท เบลเซอร์ หรือชุดสูททั้งชุด ให้ใช้ cat เป็น suit ถ้าเป็นกางเกงยีนส์ให้ใช้ jeans แต่แจ็กเก็ตยีนส์ให้ใช้ outer ถ้าผู้ใช้พิมพ์ยี่ห้อหรือรุ่นมา ให้ใช้ตามนั้น อย่าแต่งข้อมูล ถ้าไม่แน่ใจให้ใส่ null
+งาน: ระบุว่าเป็นเสื้อผ้าชิ้นอะไร ยี่ห้อและรุ่นเท่าที่ดูได้จากโลโก้ ป้าย หรือดีไซน์ที่เห็นชัด ถ้าเป็นเสื้อสูท เบลเซอร์ หรือชุดสูททั้งชุด ให้ใช้ cat เป็น suit ถ้าเป็นกางเกงยีนส์ให้ใช้ jeans แต่แจ็กเก็ตยีนส์ให้ใช้ outer เสื้อเชิ้ตที่มีปกและกระดุมผ่าหน้าให้ใช้ shirt เนกไทให้ใช้ tie หมวกทุกแบบให้ใช้ hat ถ้าผู้ใช้พิมพ์ยี่ห้อหรือรุ่นมา ให้ใช้ตามนั้น อย่าแต่งข้อมูล ถ้าไม่แน่ใจให้ใส่ null
 ตอบเป็น JSON อย่างเดียว ภาษาไทย (ชื่อยี่ห้อและรุ่นเขียนตามต้นฉบับ) รูปแบบ:
-{"name":"ชื่อสั้น ๆ เช่น แจ็กเก็ตยีนส์ทรง Type 1","cat":"top|bottom|jeans|dress|outer|suit|shoes|bag|acc|other","brand":"หรือ null","model":"หรือ null","color":"สี","material":"เนื้อผ้า หรือ null","style":"สไตล์ เช่น คลาสสิก ลำลอง workwear","details":"2-3 ประโยค บรรยายทรง จุดเด่น และแมทช์กับอะไรได้ดี","confidence":"สูง|กลาง|ต่ำ"}`;
+{"name":"ชื่อสั้น ๆ เช่น แจ็กเก็ตยีนส์ทรง Type 1","cat":"top|shirt|bottom|jeans|dress|outer|suit|tie|hat|shoes|bag|acc|other","brand":"หรือ null","model":"หรือ null","color":"สี","material":"เนื้อผ้า หรือ null","style":"สไตล์ เช่น คลาสสิก ลำลอง workwear","details":"2-3 ประโยค บรรยายทรง จุดเด่น และแมทช์กับอะไรได้ดี","confidence":"สูง|กลาง|ต่ำ"}`;
 const S2 = v => (v == null || v === 'null') ? '' : String(v).trim();
 
 /* ---------------- Telegram ---------------- */
