@@ -611,6 +611,9 @@ async function ensureBotProfile(env) {
   await tg(env, 'setMyShortDescription', { short_description: 'เก็บข้อมูลเสื้อผ้า อุปกรณ์ไฟฟ้า ของใช้ และจดรายรับรายจ่าย ส่งรูปหรือสลิปมาได้เลย' });
   await tg(env, 'setMyDescription', { description: 'mYBase แอปส่วนตัว ส่งรูปเสื้อผ้า อุปกรณ์ไฟฟ้า หรือของใช้ทั่วไปมาได้เลย AI จะช่วยแยกกลุ่ม หมวด ยี่ห้อ และรุ่นให้ ส่งสลิปหรือพิมพ์ เช่น กาแฟ 60 เพื่อจดรายจ่าย ดูทั้งหมดในหน้าเว็บด้วย /web' });
   await tg(env, 'setMyCommands', { commands: BOT_COMMANDS });
+  // Telegram limits name changes; wait as long as it asks before trying again
+  const ra = r && r.parameters && +r.parameters.retry_after;
+  if (ra > 0) await kvSet(env, 'bot_profile_try', Date.now() + ra * 1000 - 5 * 60e3 + 30e3);
   const g = await tg(env, 'getMyName', {});
   await kvSet(env, 'bot_name', JSON.stringify({ set_ok: !!(r && r.ok), set_err: r && !r.ok ? String(r.description || '').slice(0, 80) : '', name: g && g.result ? g.result.name : '', at: Date.now() }));
   if (r && r.ok && g && g.result && g.result.name === APP_NAME) await kvSet(env, 'bot_profile', '4'); else console.log('setMyName', JSON.stringify(r).slice(0, 200));
