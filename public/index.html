@@ -290,7 +290,7 @@ const gCats=g=>grp(g)[3];
 const gName=g=>grp(g)[1];
 const gLast=g=>{const c=gCats(g);return c[c.length-1][0]};
 const gOf=i=>GROUPS.some(g=>g[0]===i.group)?i.group:(GROUP_OF[i.cat]||'clothes');
-// Income / expense. Items with a price count as expenses ('items') unless a money entry is linked to them.
+// Income / expense: a separate ledger. Item prices are only the value of what you own and are never counted here.
 const MONEY={expense:['รายจ่าย',[['food','อาหาร/เครื่องดื่ม','kitchen'],['transport','เดินทาง','car'],['shopping','ช้อปปิ้ง','bag'],['bills','ค่าบ้าน/น้ำไฟ/โทรศัพท์','bill'],['insurance','ประกัน','shield'],['debt','ผ่อน/ชำระหนี้','card'],['transfer','โอนให้คน','user'],['health','สุขภาพ','personal'],['fun','บันเทิง/ท่องเที่ยว','spark'],['family','ครอบครัว/ทำบุญ','home'],['work','งาน/ธุรกิจ','computer'],['xother','อื่น ๆ','other']]],
 income:['รายรับ',[['salary','เงินเดือน','coin'],['sales','ขายของ/รายได้ธุรกิจ','other'],['bonus','โบนัส/ของขวัญ','spark'],['refund','เงินคืน','repeat'],['invest','ดอกเบี้ย/ลงทุน','chart'],['iother','อื่น ๆ','coin']]]};
 const mType=t=>t==='income'?'income':'expense';
@@ -347,7 +347,7 @@ function renderHead(){
 const mk=today().slice(0,7);
 const total=S.items.reduce((a,i)=>a+(i.price||0),0);
 const month=S.items.filter(i=>(i.date||'').startsWith(mk)).reduce((a,i)=>a+(i.price||0),0);
-$('#hs').innerHTML=[[S.items.length.toLocaleString('th-TH'),'ชิ้นทุกกลุ่ม'],[baht(total),'มูลค่ารวม'],[baht(month),'ซื้อเดือนนี้']].map(x=>`<div><b>${x[0]}</b><span>${x[1]}</span></div>`).join('');
+$('#hs').innerHTML=[[S.items.length.toLocaleString('th-TH'),'ชิ้นทุกกลุ่ม'],[baht(total),'มูลค่ารวม'],[baht(GI().reduce((a,i)=>a+(i.price||0),0)),'มูลค่า'+gName(S.group)]].map(x=>`<div><b>${x[0]}</b><span>${x[1]}</span></div>`).join('');
 }
 
 
@@ -356,7 +356,7 @@ function brandGroups(){const g={};for(const i of GI()){const k=brandKey(i.brand)
 return Object.values(g).map(x=>({...x,name:x.key==='_none'?'ไม่ระบุแบรนด์':Object.entries(x.names).sort((a,b)=>b[1]-a[1])[0][0]})).sort((a,b)=>(a.key==='_none')-(b.key==='_none')||b.count-a.count||a.name.localeCompare(b.name))}
 function renderBrands(){const el=$('#brands');if(!GI().length){el.innerHTML='';return}const gs=brandGroups();const sel=S.brand&&gs.find(x=>x.key===S.brand);if(S.brand&&!sel)S.brand=null;
 const ini=n=>esc(String(n).replace(/[^\p{L}\p{N}]/gu,'').slice(0,2).toUpperCase()||'?');
-el.innerHTML=`<div class="bbar"><button class="btn sec" data-act="brands" aria-expanded="${S.brandOpen}">${ic('other')}ดูตามแบรนด์ (${gs.filter(x=>x.key!=='_none').length})</button>${sel?`<button class="bsel" data-act="brand-clear" aria-label="ล้างตัวกรองแบรนด์">${esc(sel.name)} · ${sel.count} ชิ้น ${ic('x')}</button>`:''}</div>`+(S.brandOpen?`<div class="bgrid">${gs.map(x=>`<button class="bcard" data-brand="${esc(x.key)}" aria-pressed="${S.brand===x.key}"><span style="min-width:0"><b>${esc(x.name)}</b><small>${x.count} ชิ้น · ${baht(x.total)}</small></span></button>`).join('')}</div>`:'')}
+el.innerHTML=`<div class="bbar"><button class="btn sec" data-act="brands" aria-expanded="${S.brandOpen}">${ic('other')}ดูตามแบรนด์ (${gs.filter(x=>x.key!=='_none').length})</button>${sel?`<button class="bsel" data-act="brand-clear" aria-label="ล้างตัวกรองแบรนด์">${esc(sel.name)} · ${sel.count} ชิ้น ${ic('x')}</button>`:''}</div>`+(S.brandOpen?`<div class="bgrid">${gs.map(x=>`<button class="bcard" data-brand="${esc(x.key)}" aria-pressed="${S.brand===x.key}"><span style="min-width:0"><b>${esc(x.name)}</b><small>${x.count} ชิ้น · มูลค่า ${baht(x.total)}</small></span></button>`).join('')}</div>`:'')}
 function renderCloset(){
 const {m,last}=wearMap();
 renderBrands();
@@ -391,43 +391,37 @@ $('#olist').innerHTML=list.map(o=>{const its=o.items.map(byId).filter(Boolean);c
 
 function renderStats(){
 const el=$('#stats');const ITEMS=GI(),isC=S.group==='clothes',GN=gName(S.group);
-if(!ITEMS.length){el.innerHTML=`<div class="empty">${ic('chart')}<h3>ยังไม่มีข้อมูล${GN}ให้สรุป</h3><p>เมื่อเพิ่ม${GN}พร้อมราคาและวันที่ซื้อ หน้านี้จะสรุปค่าใช้จ่ายรายเดือนให้</p></div>`;return}
+if(!ITEMS.length){el.innerHTML=`<div class="empty">${ic('chart')}<h3>ยังไม่มีข้อมูล${GN}ให้สรุป</h3><p>เมื่อเพิ่ม${GN}พร้อมราคา หน้านี้จะสรุปมูลค่ารวมให้</p></div>`;return}
 const {m,last}=wearMap();
-const mk=today().slice(0,7),yk=mk.slice(0,4);
-if(!stM)stM=mk;
 const sum=a=>a.reduce((s,i)=>s+(i.price||0),0);
-const inM=k=>ITEMS.filter(i=>(i.date||'').startsWith(k));
-const addM=(k,d)=>{const x=pd(k+'-01');x.setMonth(x.getMonth()+d);return ymd(x).slice(0,7)};
-const mLabel=(k,o)=>pd(k+'-01').toLocaleDateString('th-TH',o||{month:'long',year:'numeric'});
-const minM=ITEMS.reduce((a,i)=>i.date&&i.date.slice(0,7)<a?i.date.slice(0,7):a,mk);
-const cur=inM(stM),curSum=sum(cur),prevSum=sum(inM(addM(stM,-1)));
-const diff=curSum-prevSum;
-const cats=gCats(S.group).map(c=>{const a=cur.filter(i=>i.cat===c[0]);return[c,sum(a),a.length]}).filter(x=>x[2]).sort((a,b)=>b[1]-a[1]);
+const total=sum(ITEMS),allTotal=sum(S.items),priced=ITEMS.filter(i=>i.price>0).length;
+const cats=gCats(S.group).map(c=>{const a=ITEMS.filter(i=>i.cat===c[0]);return[c,sum(a),a.length]}).filter(x=>x[2]).sort((a,b)=>b[1]-a[1]||b[2]-a[2]);
 const cmax=Math.max(1,...cats.map(x=>x[1]));
-const months=[];for(let k=11;k>=0;k--){const key=addM(mk,-k);months.push([key,sum(inM(key))])}
-const mmax=Math.max(1,...months.map(x=>x[1]));
-const total=sum(ITEMS),year=sum(ITEMS.filter(i=>(i.date||'').startsWith(yk)));
+const brands=brandGroups().filter(x=>x.key!=='_none').sort((a,b)=>b.total-a.total||b.count-a.count).slice(0,12);
+const bmax=Math.max(1,...brands.map(x=>x.total));
 const dates=new Set(S.outfits.map(o=>o.date)).size;
 const worn=ITEMS.filter(i=>m[i.id]);
 const most=[...worn].sort((a,b)=>m[b.id]-m[a.id]).slice(0,5);
 const value=[...worn].filter(i=>i.price>0).sort((a,b)=>a.price/m[a.id]-b.price/m[b.id]).slice(0,5);
 const never=ITEMS.filter(i=>!m[i.id]).sort((a,b)=>b.price-a.price);
-const allTotal=S.items.reduce((a,i)=>a+(i.price||0),0);
+const top=[...ITEMS].filter(i=>i.price>0).sort((a,b)=>b.price-a.price).slice(0,5);
 const wl=ITEMS.filter(i=>i.warranty&&i.warranty>=today()).sort((a,b)=>a.warranty.localeCompare(b.warranty)).slice(0,5);
 const row=(i,right,sub)=>`<button class="rk" data-item="${esc(i.id)}"><i>${thumb(i)}</i><div><b>${esc(i.name)}</b><small>${sub}</small></div><strong>${right}</strong></button>`;
-const warn=wl.length?`<div class="panel"><h2>ประกันที่ใกล้หมด</h2>${wl.map(i=>row(i,fdate(i.warranty),esc(catName(i.cat)))).join('')}</div>`:'';
-el.innerHTML=`<div class="panel" style="margin-top:0"><div class="mnav"><button data-act="m-prev" aria-label="เดือนก่อน" ${stM<=minM?'disabled':''}>‹</button><div><span>ค่า${GN} ${mLabel(stM)}</span><b>${baht(curSum)}</b><span>${cur.length} ชิ้น · ${diff===0?'เท่ากับเดือนก่อน':(diff>0?'มากกว่า':'น้อยกว่า')+'เดือนก่อน '+(diff?baht(Math.abs(diff)):'')}</span></div><button data-act="m-next" aria-label="เดือนถัดไป" ${stM>=mk?'disabled':''}>›</button></div>
-${cats.length?`<h2 style="margin-top:16px">แยกตามหมวด</h2>${cats.map(x=>`<div class="bar"><span class="bic">${ic(x[0][0])}${x[0][1]}</span><div class="track"><div class="fill" style="width:${x[1]/cmax*100}%"></div></div><b>${baht(x[1])}</b></div>`).join('')}<h2 style="margin-top:16px">ที่ซื้อเดือนนี้</h2>${[...cur].sort((a,b)=>b.price-a.price).map(i=>row(i,baht(i.price),`${catName(i.cat)} · ${fdate(i.date)}${i.store?' · '+esc(i.store):''}`)).join('')}`:'<p class="note" style="text-align:center">เดือนนี้ไม่ได้ซื้อ${GN}</p>'}</div>
-<div class="panel"><h2>ค่า${GN} 12 เดือนล่าสุด</h2>${months.map(x=>`<button class="bar btnrow${x[0]===stM?' sel':''}" data-m="${x[0]}"><span>${mLabel(x[0],{month:'short',year:'2-digit'})}</span><span class="track"><span class="fill${x[0]===stM?' now':''}" style="display:block;width:${x[1]/mmax*100}%"></span></span><b>${baht(x[1])}</b></button>`).join('')}<p class="note">เฉลี่ยเดือนละ ${baht(sum(months.map(x=>({price:x[1]})))/12)} · แตะแท่งเพื่อดูรายละเอียดเดือนนั้น</p></div>
+el.innerHTML=`<div class="panel" style="margin-top:0"><div class="mnav" style="justify-content:center"><div><span>มูลค่า${GN}ทั้งหมด</span><b>${baht(total)}</b><span>${ITEMS.length} ชิ้น${priced<ITEMS.length?` · ใส่ราคาแล้ว ${priced} ชิ้น`:''}</span></div></div></div>
+${cats.length?`<div class="panel"><h2>มูลค่าตามหมวด</h2>${cats.map(x=>`<div class="bar"><span class="bic">${ic(x[0][0])}${x[0][1]}</span><div class="track"><div class="fill" style="width:${x[1]/cmax*100}%"></div></div><b>${baht(x[1])}</b></div>`).join('')}</div>`:''}
+${brands.length?`<div class="panel"><h2>มูลค่าตามแบรนด์</h2>${brands.map(x=>`<button class="bar btnrow" data-brand-go="${esc(x.key)}"><span>${esc(x.name)} <small class="note">${x.count} ชิ้น</small></span><span class="track"><span class="fill" style="display:block;width:${x.total/bmax*100}%"></span></span><b>${baht(x.total)}</b></button>`).join('')}</div>`:''}
 <div class="figs" style="margin-top:12px">
-<div class="fig"><span>${ic(grp(S.group)[2])}มูลค่า${GN}ทั้งหมด</span><b>${baht(total)}</b></div>
-<div class="fig"><span>${ic('coin')}ซื้อปีนี้</span><b>${baht(year)}</b></div>
+<div class="fig"><span>${ic(grp(S.group)[2])}มูลค่า${GN}</span><b>${baht(total)}</b></div>
+<div class="fig"><span>${ic('chart')}มูลค่ารวมทุกกลุ่ม</span><b>${baht(allTotal)}</b></div>
 ${isC?`<div class="fig"><span>${ic('cal')}บันทึกชุดแล้ว</span><b>${dates} วัน</b></div>
-<div class="fig"><span>${ic('repeat')}ยังไม่เคยใส่</span><b>${never.length} ชิ้น</b></div>`:`<div class="fig"><span>${ic('other')}จำนวน</span><b>${ITEMS.length} ชิ้น</b></div><div class="fig"><span>${ic('chart')}รวมทุกกลุ่ม</span><b>${baht(allTotal)}</b></div>`}
-</div>${isC?'':warn}
+<div class="fig"><span>${ic('repeat')}ยังไม่เคยใส่</span><b>${never.length} ชิ้น</b></div>`:''}
+</div>
+${top.length?`<div class="panel"><h2>ชิ้นที่มูลค่าสูงสุด</h2>${top.map(i=>row(i,baht(i.price),esc(catName(i.cat)))).join('')}</div>`:''}
+${wl.length?`<div class="panel"><h2>ประกันที่ใกล้หมด</h2>${wl.map(i=>row(i,fdate(i.warranty),esc(catName(i.cat)))).join('')}</div>`:''}
 ${isC?`<div class="panel"><h2>ใส่บ่อยที่สุด</h2>${most.length?most.map(i=>row(i,`${m[i.id]} ครั้ง`,`ใส่ล่าสุด ${fdate(last[i.id])}`)).join(''):'<p class="note">บันทึกชุดประจำวันแล้วรายการจะขึ้นที่นี่</p>'}</div>
 <div class="panel"><h2>คุ้มที่สุด (ราคาต่อการใส่หนึ่งครั้ง)</h2>${value.length?value.map(i=>row(i,baht(i.price/m[i.id]),`ราคา ${baht(i.price)} · ใส่ ${m[i.id]} ครั้ง`)).join(''):'<p class="note">ยังไม่มีชิ้นที่ใส่แล้วและมีราคา</p>'}</div>
-${never.length?`<div class="panel"><h2>ยังไม่เคยใส่</h2>${never.slice(0,8).map(i=>row(i,baht(i.price),`ซื้อ ${fdate(i.date)||'-'}`)).join('')}${never.length>8?`<p class="note">และอีก ${never.length-8} ชิ้น</p>`:''}</div>`:''}`:''}`;
+${never.length?`<div class="panel"><h2>ยังไม่เคยใส่</h2>${never.slice(0,8).map(i=>row(i,baht(i.price),`เพิ่มเมื่อ ${fdate(i.date)||'-'}`)).join('')}${never.length>8?`<p class="note">และอีก ${never.length-8} ชิ้น</p>`:''}</div>`:''}`:''}
+<p class="note">ตัวเลขในหน้านี้คือมูลค่าของที่มีอยู่ ไม่ได้นับเป็นรายจ่าย รายรับรายจ่ายดูได้ในแท็บรายรับรายจ่าย</p>`;
 }
 
 
@@ -514,7 +508,7 @@ $('#usage').textContent=`ตอนนี้มีของ ${S.items.length} ช
 }
 
 
-const VIEWS=[['closet','คลังของ','gother'],['outfits','ชุดประจำวัน','cal'],['money','รายรับรายจ่าย','coin'],['stats','สรุป','chart'],['backup','ข้อมูล','save']];
+const VIEWS=[['closet','คลังของ','gother'],['outfits','ชุดประจำวัน','cal'],['money','รายรับรายจ่าย','coin'],['stats','มูลค่า','chart'],['backup','ข้อมูล','save']];
 function render(){
 if(!KEY){lockOut();return}
 renderHead();
@@ -578,32 +572,28 @@ const k=S.items.findIndex(i=>i.id===v.id);if(k>=0)S.items[k]=v;else S.items.push
 let mM=null;
 function monthMoney(k){
 const ms=S.money.filter(e=>(e.date||'').startsWith(k));
-const linked=new Set(S.money.map(e=>e.item_id).filter(Boolean));
-const its=S.items.filter(i=>i.price>0&&(i.date||'').startsWith(k)&&!linked.has(i.id));
 const inc=ms.filter(e=>e.type==='income').reduce((a,e)=>a+(+e.amount||0),0);
 const by={};for(const e of ms.filter(e=>e.type!=='income'))by[e.cat]=(by[e.cat]||0)+(+e.amount||0);
-const isum=its.reduce((a,i)=>a+(+i.price||0),0);if(isum)by.items=isum;
 const exp=Object.values(by).reduce((a,v)=>a+v,0);
-return{ms,its,inc,exp,by}}
+return{ms,inc,exp,by}}
 function renderMoney(){
 const el=$('#money');const mk=today().slice(0,7);if(!mM)mM=mk;
 const addM=(k,d)=>{const x=pd(k+'-01');x.setMonth(x.getMonth()+d);return ymd(x).slice(0,7)};
 const mLabel=k=>pd(k+'-01').toLocaleDateString('th-TH',{month:'long',year:'numeric'});
-const minM=[...S.money.map(e=>e.date),...S.items.filter(i=>i.price>0).map(i=>i.date)].filter(Boolean).reduce((a,d)=>d.slice(0,7)<a?d.slice(0,7):a,mk);
+const minM=S.money.map(e=>e.date).filter(Boolean).reduce((a,d)=>d.slice(0,7)<a?d.slice(0,7):a,mk);
 const r=monthMoney(mM),bal=r.inc-r.exp;
 const cats=Object.entries(r.by).sort((a,b)=>b[1]-a[1]);const cmax=Math.max(1,...cats.map(x=>x[1]));
-const rows=[...r.ms.map(e=>({k:'m',e,d:(e.date||'')+(e.time||''),c:e.created||0})),...r.its.map(i=>({k:'i',e:i,d:i.date||'',c:i.created||0}))].sort((a,b)=>b.d.localeCompare(a.d)||b.c-a.c);
-const row=x=>{if(x.k==='i'){const i=x.e;return `<button class="rk" data-item="${esc(i.id)}"><i>${thumb(i)}</i><div><b>ซื้อ ${esc(i.name)}</b><small>${fdate(i.date)} · จากคลัง</small></div><strong>-${bahtX(i.price)}</strong></button>`}
+const rows=r.ms.map(e=>({k:'m',e,d:(e.date||'')+(e.time||''),c:e.created||0})).sort((a,b)=>b.d.localeCompare(a.d)||b.c-a.c);
+const row=x=>{
 const e=x.e,c=mCat(e.type,e.cat),inn=e.type==='income';return `<button class="rk" data-money="${esc(e.id)}"><i>${e.photo?`<img src="${esc(e.photo)}" alt="สลิป" loading="lazy">`:ic(c[2])}</i><div><b>${esc(e.note||c[1])}</b><small>${[fdate(e.date)+(e.time?' '+esc(e.time):''),esc(c[1]),e.payee&&esc(e.payee),e.photo&&'มีสลิป'].filter(Boolean).join(' · ')}</small></div><strong class="${inn?'in':''}">${inn?'+':'-'}${bahtX(e.amount)}</strong></button>`};
 el.innerHTML=`<div class="panel" style="margin-top:0"><div class="mnav"><button data-act="mm-prev" aria-label="เดือนก่อน" ${mM<=minM?'disabled':''}>‹</button><div><span>คงเหลือ ${mLabel(mM)}</span><b>${bal<0?'-':''}${bahtX(Math.abs(bal))}</b><span>รายรับ ${bahtX(r.inc)} · รายจ่าย ${bahtX(r.exp)}</span></div><button data-act="mm-next" aria-label="เดือนถัดไป" ${mM>=mk?'disabled':''}>›</button></div></div>
 <div class="figs" style="margin-top:12px"><div class="fig mfig"><span>${ic('coin')}รายรับ</span><b class="in">${bahtX(r.inc)}</b></div><div class="fig mfig"><span>${ic('bill')}รายจ่าย</span><b class="out">${bahtX(r.exp)}</b></div></div>
 ${cats.length?`<div class="panel"><h2>รายจ่ายตามหมวด</h2>${cats.map(([c,v])=>{const m=mCat('expense',c);return `<div class="bar"><span class="bic">${ic(m[2])}${m[1]}</span><div class="track"><div class="fill" style="width:${v/cmax*100}%"></div></div><b>${bahtX(v)}</b></div>`}).join('')}</div>`:''}
-<div class="panel"><h2>รายการเดือนนี้</h2>${rows.length?rows.map(row).join(''):`<div class="empty" style="padding:12px 0">${ic('coin')}<h3>ยังไม่มีรายการ</h3><p>พิมพ์ในบอต เช่น <b>กาแฟ 60</b> หรือ <b>รับ เงินเดือน 30000</b> ส่งรูปสลิปเข้าบอตก็ได้ หรือกด จดรายการ</p></div>`}<p class="note">ของที่ซื้อเข้าคลังนับเป็นรายจ่ายให้เอง ถ้าผูกสลิปกับของชิ้นนั้นแล้วจะไม่นับซ้ำ</p></div>`;
+<div class="panel"><h2>รายการเดือนนี้</h2>${rows.length?rows.map(row).join(''):`<div class="empty" style="padding:12px 0">${ic('coin')}<h3>ยังไม่มีรายการ</h3><p>พิมพ์ในบอต เช่น <b>กาแฟ 60</b> หรือ <b>รับ เงินเดือน 30000</b> ส่งรูปสลิปเข้าบอตก็ได้ หรือกด จดรายการ</p></div>`}<p class="note">รายรับรายจ่ายแยกจากคลังของ ราคาของในคลังไม่นับรวมที่นี่</p></div>`;
 }
 function moneyForm(m){
 const e=m||{id:'',type:'expense',amount:'',cat:'food',note:'',date:today(),time:'',payee:'',bank:'',ref:'',photo:'',item_id:''};
 const t0=mType(e.type);
-const its=S.items.filter(i=>i.price>0).sort((a,b)=>(b.date||'').localeCompare(a.date||'')).slice(0,80);
 openSheet(m?'แก้ไขรายการ':'จดรายรับรายจ่าย',`<form id="fm">
 <div class="catpick" id="mtype" style="grid-template-columns:repeat(2,minmax(0,1fr))"><label class="cp"><input type="radio" name="type" value="expense" ${t0==='expense'?'checked':''}>${ic('bill')}<span>รายจ่าย</span></label><label class="cp"><input type="radio" name="type" value="income" ${t0==='income'?'checked':''}>${ic('coin')}<span>รายรับ</span></label></div>
 <label class="f" for="m-a">จำนวนเงิน (บาท)</label><input id="m-a" name="amount" inputmode="decimal" required value="${e.amount===''?'':esc(e.amount)}" placeholder="0">
@@ -612,18 +602,17 @@ openSheet(m?'แก้ไขรายการ':'จดรายรับรา�
 <div class="row2"><div><label class="f" for="m-d">วันที่</label><input id="m-d" name="date" type="date" value="${esc(e.date)}"></div><div><label class="f" for="m-t">เวลา</label><input id="m-t" name="time" type="time" value="${esc(e.time||'')}"></div></div>
 <div class="row2"><div><label class="f" for="m-p" id="m-pl">${t0==='income'?'ผู้โอน':'ผู้รับเงิน'}</label><input id="m-p" name="payee" maxlength="80" value="${esc(e.payee||'')}"></div><div><label class="f" for="m-b">ธนาคาร/แอป</label><input id="m-b" name="bank" maxlength="40" value="${esc(e.bank||'')}"></div></div>
 <label class="f" for="m-r">เลขอ้างอิง</label><input id="m-r" name="ref" maxlength="40" value="${esc(e.ref||'')}">
-<div id="mlink" ${t0==='expense'?'':'hidden'}><label class="f" for="m-l">ผูกกับของในคลัง (จะไม่นับซ้ำ)</label><select id="m-l" name="item_id"><option value="">ไม่ผูก</option>${its.map(i=>`<option value="${esc(i.id)}" ${e.item_id===i.id?'selected':''}>${esc(i.name.slice(0,40))} · ${bahtX(i.price)} · ${fdate(i.date)}</option>`).join('')}</select></div>
 <span class="lb">รูปสลิป (ไม่ใส่ก็ได้)</span>
 ${pickHtml(e.photo,'รูปสลิป')}
 <p class="note">ไม่ต้องใส่เลขบัญชี${e.date_from==='sent'?' · อ่านวันที่ในสลิปไม่ชัด ตอนนี้ใช้วันที่ส่งรูป ตรวจและแก้ได้':''}${e.ai_by?' · อ่านสลิปโดย '+(e.ai_by==='gemini'?'Gemini':'AI ของ Cloudflare'):''}</p>
 <div class="acts">${m?`<button type="button" class="btn dan" data-act="del-money" data-id="${esc(e.id)}">${ic('trash')}ลบ</button>`:''}<button class="btn pri" type="submit" id="msave">${ic('check')}บันทึก</button></div></form>`);
 bindPhoto(e.photo,'รูปสลิป');
-const drawC=(t,c)=>{$('#mcpick').innerHTML=MONEY[t][1].map(x=>`<label class="cp"><input type="radio" name="cat" value="${x[0]}" ${c===x[0]?'checked':''}>${ic(x[2])}<span>${x[1]}</span></label>`).join('');$('#mlink').hidden=t!=='expense';$('#m-pl').textContent=t==='income'?'ผู้โอน':'ผู้รับเงิน'};
+const drawC=(t,c)=>{$('#mcpick').innerHTML=MONEY[t][1].map(x=>`<label class="cp"><input type="radio" name="cat" value="${x[0]}" ${c===x[0]?'checked':''}>${ic(x[2])}<span>${x[1]}</span></label>`).join('');$('#m-pl').textContent=t==='income'?'ผู้โอน':'ผู้รับเงิน'};
 drawC(t0,MONEY[t0][1].some(x=>x[0]===e.cat)?e.cat:MONEY[t0][1].slice(-1)[0][0]);
 $('#mtype').onchange=ev=>{const t=mType(ev.target.value);drawC(t,MONEY[t][1][0][0])};
 $('#fm').onsubmit=async ev=>{ev.preventDefault();const f=new FormData(ev.target);const amount=parseFloat(String(f.get('amount')).replace(/[^\d.]/g,''))||0;if(!amount){toast('ใส่จำนวนเงินก่อน');return}
 const t=mType(f.get('type'));const sb=$('#msave');sb.disabled=true;const tm=String(f.get('time')||'');
-const v={...e,id:e.id||'mo_'+uid(),type:t,amount,cat:MONEY[t][1].some(x=>x[0]===f.get('cat'))?f.get('cat'):MONEY[t][1].slice(-1)[0][0],note:String(f.get('note')).trim(),date:f.get('date')||today(),time:/^\d{1,2}:\d{2}$/.test(tm)?tm:'',payee:String(f.get('payee')).trim(),bank:String(f.get('bank')).trim(),ref:String(f.get('ref')).trim(),item_id:t==='expense'?String(f.get('item_id')||''):'',photo:curPhoto,created:e.created||Date.now()};
+const v={...e,id:e.id||'mo_'+uid(),type:t,amount,cat:MONEY[t][1].some(x=>x[0]===f.get('cat'))?f.get('cat'):MONEY[t][1].slice(-1)[0][0],note:String(f.get('note')).trim(),date:f.get('date')||today(),time:/^\d{1,2}:\d{2}$/.test(tm)?tm:'',payee:String(f.get('payee')).trim(),bank:String(f.get('bank')).trim(),ref:String(f.get('ref')).trim(),photo:curPhoto,created:e.created||Date.now()};
 if(!await put('money',v)){sb.disabled=false;return}
 const k=S.money.findIndex(x=>x.id===v.id);if(k>=0)S.money[k]=v;else S.money.push(v);mM=v.date.slice(0,7);closeSheet();if(S.view!=='money')location.hash='money';else render();toast(`บันทึก${MONEY[t][0]} ${bahtX(amount)} แล้ว`)};
 }
@@ -692,6 +681,7 @@ const vg=t.closest('[data-view-go]');if(vg){location.hash=vg.dataset.viewGo;retu
 const v=t.closest('[data-view]');if(v){location.hash=v.dataset.view;return}
 const mb=t.closest('[data-m]');if(mb){stM=mb.dataset.m;renderStats();window.scrollTo({top:0});return}
 const gb=t.closest('[data-group]');if(gb){S.group=gb.dataset.group;S.cat='all';S.brand=null;S.brandOpen=false;S.used=false;try{localStorage.setItem('wd-group',S.group)}catch(e){}render();return}
+const bg=t.closest('[data-brand-go]');if(bg){S.brand=bg.dataset.brandGo;S.cat='all';location.hash='closet';if(S.view==='closet')render();return}
 const br=t.closest('[data-brand]');if(br){S.brand=S.brand===br.dataset.brand?null:br.dataset.brand;S.brandOpen=false;renderCloset();return}
 if(t.closest('[data-act="brands"]')){S.brandOpen=!S.brandOpen;renderBrands();return}
 if(t.closest('[data-act="brand-clear"]')){S.brand=null;renderCloset();return}

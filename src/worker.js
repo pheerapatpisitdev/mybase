@@ -15,7 +15,7 @@ const CAT_ICON = { top: '👕', shirt: '👔', bottom: '🩳', jeans: '👖', dr
   phone: '📱', computer: '💻', tablet: '📲', camera: '📷', audio: '🎧', wearable: '⌚', appliance: '🔌', gadget: '🔋', eother: '🔧',
   home: '🏠', kitchen: '🍳', personal: '🧴', tools: '🛠️', sport: '⚽', books: '📚', gother: '📦' };
 const APP_NAME = 'แอปเก็บของ';
-// Income / expense (รายรับรายจ่าย). Items with a price count as expenses in the category 'items' unless a money entry is linked to them.
+// Income / expense (รายรับรายจ่าย). A separate ledger: item prices are only the value of what you own and are never counted here.
 const MONEY = {
   expense: { name: 'รายจ่าย', icon: '💸', cats: { food: 'อาหาร/เครื่องดื่ม', transport: 'เดินทาง', shopping: 'ช้อปปิ้ง', bills: 'ค่าบ้าน/น้ำไฟ/โทรศัพท์', insurance: 'ประกัน', debt: 'ผ่อน/ชำระหนี้', transfer: 'โอนให้คน', health: 'สุขภาพ', fun: 'บันเทิง/ท่องเที่ยว', family: 'ครอบครัว/ทำบุญ', work: 'งาน/ธุรกิจ', xother: 'อื่น ๆ' } },
   income: { name: 'รายรับ', icon: '💰', cats: { salary: 'เงินเดือน', sales: 'ขายของ/รายได้ธุรกิจ', bonus: 'โบนัส/ของขวัญ', refund: 'เงินคืน', invest: 'ดอกเบี้ย/ลงทุน', iother: 'อื่น ๆ' } },
@@ -318,7 +318,7 @@ async function onUpdate(env, u, origin) {
 
   if (cb) {
     const [k, id, v] = (cb.data || '').split(':');
-    if (/^m[cdtl]$/.test(k)) { await onMoneyCallback(env, cb, chat, k, id, v); return; }
+    if (/^m[cdt]$/.test(k)) { await onMoneyCallback(env, cb, chat, k, id, v); return; }
     if (k === 'x') {
       const t = await kvGet(env, 'askt:' + chat);
       await tg(env, 'answerCallbackQuery', { callback_query_id: cb.id });
@@ -528,13 +528,11 @@ function moneySummary(e) {
     e.payee ? `👤 ${e.type === 'income' ? 'ผู้โอน' : 'ผู้รับ'} ${h(e.payee)}` : '',
     [e.bank && `🏦 ${h(e.bank)}`, e.ref && `เลขอ้างอิง ${h(e.ref)}`].filter(Boolean).join(' · '),
     e.photo ? '🧾 เก็บรูปสลิปไว้แล้ว' : '',
-    e.item_id ? '🔗 ผูกกับของในคลังแล้ว (ไม่นับซ้ำ)' : '',
   ].filter(Boolean).join('\n');
 }
-function moneyKeyboard(e, link) {
+function moneyKeyboard(e) {
   const cats = Object.keys(MONEY[e.type].cats).map(c => ({ text: (e.cat === c ? '✅ ' : '') + MCAT_ICON[c] + ' ' + MONEY[e.type].cats[c].split('/')[0], callback_data: `mc:${e.id}:${c}` }));
   const rows = Array.from({ length: Math.ceil(cats.length / 3) }, (_, i) => cats.slice(i * 3, i * 3 + 3));
-  if (link) rows.push([{ text: `🔗 นี่คือค่า ${link.name.slice(0, 24)}`, callback_data: `ml:${e.id}:${link.id}` }]);
   rows.push([{ text: e.type === 'income' ? '💸 เปลี่ยนเป็นรายจ่าย' : '💰 เปลี่ยนเป็นรายรับ', callback_data: `mt:${e.id}:0` }, { text: '🗑 ลบรายการนี้', callback_data: `md:${e.id}:0` }]);
   return { inline_keyboard: rows };
 }
@@ -546,21 +544,9 @@ async function aiCat(env, type, note) {
     return r && MONEY[type].cats[r.cat] ? r.cat : '';
   } catch (e) { return ''; }
 }
-async function linkCandidate(env, e) {
-  if (!(e.amount > 0) || e.type !== 'expense') return null;
-  const rows = await env.DB.prepare("SELECT data FROM items WHERE json_extract(data,'$.price')=? ORDER BY updated DESC LIMIT 3").bind(e.amount).all();
-  for (const r of rows.results || []) {
-    const it = JSON.parse(r.data);
-    if (Date.now() - (it.created || 0) > 14 * 864e5) continue;
-    const used = await env.DB.prepare("SELECT id FROM money WHERE json_extract(data,'$.item_id')=?").bind(it.id).first();
-    if (!used) return { id: it.id, name: it.name || 'ของ' };
-  }
-  return null;
-}
 async function sayMoney(env, chat, e, head) {
   await setPending(env, chat, e.id);
-  const link = e.item_id ? null : await linkCandidate(env, e);
-  await say(env, chat, `${head}\n\n${moneySummary(e)}\n\n✏️ พิมพ์ตัวเลขเพื่อแก้ยอด หรือพิมพ์ข้อความเพื่อใส่โน้ต`, { reply_markup: moneyKeyboard(e, link) });
+  await say(env, chat, `${head}\n\n${moneySummary(e)}\n\n✏️ พิมพ์ตัวเลขเพื่อแก้ยอด หรือพิมพ์ข้อความเพื่อใส่โน้ต`, { reply_markup: moneyKeyboard(e) });
 }
 async function saveMoneyText(env, chat, mp) {
   const type = mp.type || 'expense';
@@ -590,18 +576,13 @@ async function editMoney(env, chat, id, patch) {
   await sayMoney(env, chat, e, '✏️ แก้แล้ว');
 }
 async function moneyMonth(env, ym) {
-  const [a, b] = await env.DB.batch([
-    env.DB.prepare("SELECT data FROM money WHERE substr(json_extract(data,'$.date'),1,7)=?").bind(ym),
-    env.DB.prepare("SELECT data FROM items WHERE substr(json_extract(data,'$.date'),1,7)=? AND json_extract(data,'$.price')>0").bind(ym)]);
+  const a = await env.DB.prepare("SELECT data FROM money WHERE substr(json_extract(data,'$.date'),1,7)=?").bind(ym).all();
   const ms = a.results.map(r => JSON.parse(r.data));
-  const linked = new Set((await env.DB.prepare("SELECT json_extract(data,'$.item_id') i FROM money WHERE json_extract(data,'$.item_id')<>''").all()).results.map(r => r.i));
-  const items = b.results.map(r => JSON.parse(r.data)).filter(i => !linked.has(i.id));
   const inc = ms.filter(e => e.type === 'income').reduce((s, e) => s + (+e.amount || 0), 0);
   const by = {};
   for (const e of ms.filter(e => e.type === 'expense')) by[e.cat] = (by[e.cat] || 0) + (+e.amount || 0);
-  const itemSum = items.reduce((s, i) => s + (+i.price || 0), 0); if (itemSum) by.items = itemSum;
   const exp = Object.values(by).reduce((s, v) => s + v, 0);
-  const top = Object.entries(by).sort((x, y) => y[1] - x[1]).slice(0, 6).map(([c, v]) => `${MCAT_ICON[c] || '📌'} ${c === 'items' ? 'ซื้อของเข้าคลัง' : (MONEY.expense.cats[c] || 'อื่น ๆ')} ${bahtX(v)}`);
+  const top = Object.entries(by).sort((x, y) => y[1] - x[1]).slice(0, 6).map(([c, v]) => `${MCAT_ICON[c] || '📌'} ${MONEY.expense.cats[c] || 'อื่น ๆ'} ${bahtX(v)}`);
   return `📊 <b>รายรับรายจ่าย ${ym}</b>\n💰 รายรับ ${bahtX(inc)}\n💸 รายจ่าย ${bahtX(exp)}\n${inc - exp >= 0 ? '🟢' : '🔴'} คงเหลือ ${bahtX(inc - exp)}${top.length ? '\n\nรายจ่ายตามหมวด\n' + top.join('\n') : ''}`;
 }
 async function onMoneyCallback(env, cb, chat, k, id, v) {
@@ -613,10 +594,9 @@ async function onMoneyCallback(env, cb, chat, k, id, v) {
     await tg(env, 'answerCallbackQuery', { callback_query_id: cb.id, text: 'ลบแล้ว' }); return;
   }
   if (k === 'mc' && MONEY[e.type].cats[v]) e.cat = v;
-  if (k === 'mt') { e.type = e.type === 'income' ? 'expense' : 'income'; e.cat = kwCat(e.type, e.note, e.payee) || mOther(e.type); if (e.type === 'income') e.item_id = ''; }
-  if (k === 'ml' && v && await getItem(env, v)) e.item_id = v;
+  if (k === 'mt') { e.type = e.type === 'income' ? 'expense' : 'income'; e.cat = kwCat(e.type, e.note, e.payee) || mOther(e.type); }
   await putRow(env, 'money', e);
-  await tg(env, 'editMessageText', { chat_id: chat, message_id: cb.message.message_id, text: moneySummary(e), parse_mode: 'HTML', reply_markup: moneyKeyboard(e, null) });
+  await tg(env, 'editMessageText', { chat_id: chat, message_id: cb.message.message_id, text: moneySummary(e), parse_mode: 'HTML', reply_markup: moneyKeyboard(e) });
   await tg(env, 'answerCallbackQuery', { callback_query_id: cb.id, text: 'แก้แล้ว' });
 }
 
