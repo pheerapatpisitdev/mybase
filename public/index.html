@@ -166,6 +166,16 @@ label.f,.lb{display:block;font-size:14px;color:var(--mute);margin:14px 0 5px}
 .bic{display:flex;align-items:center;gap:6px}.bic svg{width:18px;height:18px;color:var(--tab)}
 .toast{position:fixed;left:50%;bottom:calc(140px + env(safe-area-inset-bottom));transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:10px 16px;border-radius:12px;font-size:15px;z-index:40;opacity:0;pointer-events:none;transition:opacity .2s;max-width:90vw;text-align:center}
 .toast.on{opacity:1}
+.bbar{display:flex;gap:8px;align-items:center;margin:12px 0 0;flex-wrap:wrap}
+.bbar .btn{min-height:44px;padding:0 14px;font-size:15px}
+.bsel{display:flex;align-items:center;gap:6px;background:var(--denim);color:#fff;border:0;border-radius:999px;min-height:44px;padding:0 14px;font-size:15px}
+.bgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:10px;margin-top:10px}
+.bcard{display:flex;align-items:center;gap:10px;background:var(--card);border:1px solid var(--line);border-radius:14px;padding:8px;text-align:start;width:100%}
+.bcard[aria-pressed=true]{border-color:var(--acc);border-width:2px}
+.bcard i{width:48px;height:48px;flex:none;border-radius:12px;overflow:hidden;background:var(--soft);color:var(--tab);display:grid;place-items:center;font:600 18px Prompt,sans-serif;font-style:normal}
+.bcard i img{width:100%;height:100%;object-fit:cover}
+.bcard b{display:block;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.bcard small{color:var(--mute);font-size:12px}
 @media(prefers-reduced-motion:reduce){.toast{transition:none}}
 </style>
 </head>
@@ -182,6 +192,7 @@ label.f,.lb{display:block;font-size:14px;color:var(--mute);margin:14px 0 5px}
 <label class="search"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M11 4a7 7 0 1 0 0 14 7 7 0 0 0 0-14zM20 20l-4-4"/></svg><input id="q" type="search" placeholder="ค้นหาชื่อ แบรนด์ ร้าน สี" aria-label="ค้นหา"></label>
 <select id="sort" aria-label="เรียงตาม"><option value="new">ซื้อล่าสุด</option><option value="hi">ราคาสูงสุด</option><option value="lo">ราคาต่ำสุด</option><option value="most">ใส่บ่อย</option><option value="least">ใส่น้อย</option></select>
 </div>
+<div id="brands"></div>
 <div class="scroll chips" id="chips"></div>
 <div id="grid"></div>
 </section>
@@ -252,7 +263,7 @@ const catName=id=>(CATS.find(c=>c[0]===id)||CATS[CATS.length-1])[1];
 const okImg=s=>typeof s==='string'&&(/^data:image\/(jpeg|png|webp|gif);base64,/.test(s)||/^\/p\/[0-9a-f]{32}$/.test(s))?s:'';
 const thumb=(it,n)=>it&&it.photo?`<img src="${esc(it.photo)}" alt="" loading="lazy">`:ic(it?it.cat:n||'other');
 
-const S={items:[],outfits:[],view:'closet',cat:'all',q:'',sort:'new',used:false};
+const S={items:[],outfits:[],view:'closet',cat:'all',q:'',sort:'new',used:false,brand:null,brandOpen:false};
 let KEY='',aiDraft={},stM=null,lastSug=[];
 const KEY_LS='wd-cloud-key';
 
@@ -290,14 +301,21 @@ $('#hs').innerHTML=[[S.items.length.toLocaleString('th-TH'),'ชิ้นใน�
 }
 
 
+const brandKey=b=>{const k=String(b||'').toLowerCase().normalize('NFKD').replace(/[̀-ͯ]/g,'').replace(/\b(by|the|official|co|ltd)\b/g,' ').replace(/[^\p{L}\p{N}]+/gu,'');return k||'_none'};
+function brandGroups(){const g={};for(const i of S.items){const k=brandKey(i.brand);const x=g[k]||(g[k]={key:k,names:{},count:0,total:0,cover:null});x.count++;x.total+=i.price||0;if(i.brand)x.names[i.brand]=(x.names[i.brand]||0)+1;if(!x.cover&&i.photo)x.cover=i}
+return Object.values(g).map(x=>({...x,name:x.key==='_none'?'ไม่ระบุแบรนด์':Object.entries(x.names).sort((a,b)=>b[1]-a[1])[0][0]})).sort((a,b)=>(a.key==='_none')-(b.key==='_none')||b.count-a.count||a.name.localeCompare(b.name))}
+function renderBrands(){const el=$('#brands');if(!S.items.length){el.innerHTML='';return}const gs=brandGroups();const sel=S.brand&&gs.find(x=>x.key===S.brand);if(S.brand&&!sel)S.brand=null;
+const ini=n=>esc(String(n).replace(/[^\p{L}\p{N}]/gu,'').slice(0,2).toUpperCase()||'?');
+el.innerHTML=`<div class="bbar"><button class="btn sec" data-act="brands" aria-expanded="${S.brandOpen}">${ic('other')}ดูตามแบรนด์ (${gs.filter(x=>x.key!=='_none').length})</button>${sel?`<button class="bsel" data-act="brand-clear" aria-label="ล้างตัวกรองแบรนด์">${esc(sel.name)} · ${sel.count} ชิ้น ${ic('x')}</button>`:''}</div>`+(S.brandOpen?`<div class="bgrid">${gs.map(x=>`<button class="bcard" data-brand="${esc(x.key)}" aria-pressed="${S.brand===x.key}"><i>${x.cover?`<img src="${esc(x.cover.photo)}" alt="" loading="lazy">`:(x.key==='_none'?ic('other'):ini(x.name))}</i><span style="min-width:0"><b>${esc(x.name)}</b><small>${x.count} ชิ้น · ${baht(x.total)}</small></span></button>`).join('')}</div>`:'')}
 function renderCloset(){
 const {m,last}=wearMap();
+renderBrands();
 const hasSample=S.items.some(i=>i.sample);
 $('#samp').innerHTML=hasSample?`<div class="samp"><span>ตอนนี้มีข้อมูลตัวอย่างอยู่ในตู้</span><button class="link" data-act="rm-sample">ลบตัวอย่าง</button></div>`:'';
 const count=c=>S.items.filter(i=>i.cat===c).length;
 $('#chips').innerHTML=`<button class="chip" data-cat="all" aria-pressed="${S.cat==='all'}">${ic('closet')}ทั้งหมด <small>${S.items.length}</small></button>`+CATS.filter(c=>count(c[0])||S.cat===c[0]).map(c=>`<button class="chip" data-cat="${c[0]}" aria-pressed="${S.cat===c[0]}">${ic(c[0])}${c[1]} <small>${count(c[0])}</small></button>`).join('')+(S.items.some(i=>i.hand==='used')||S.used?`<button class="chip" data-act="used" aria-pressed="${S.used}">${ic('repeat')}มือสอง <small>${S.items.filter(i=>i.hand==='used').length}</small></button>`:'');
 const q=S.q.trim().toLowerCase();
-let list=S.items.filter(i=>(S.cat==='all'||i.cat===S.cat)&&(!S.used||i.hand==='used')&&(!q||[i.name,i.brand,i.model,i.store,i.color,i.material,i.style,i.note].join(' ').toLowerCase().includes(q)));
+let list=S.items.filter(i=>(S.cat==='all'||i.cat===S.cat)&&(!S.brand||brandKey(i.brand)===S.brand)&&(!S.used||i.hand==='used')&&(!q||[i.name,i.brand,i.model,i.store,i.color,i.material,i.style,i.note].join(' ').toLowerCase().includes(q)));
 const so={new:(a,b)=>(b.date||'').localeCompare(a.date||'')||b.created-a.created,hi:(a,b)=>b.price-a.price,lo:(a,b)=>a.price-b.price,most:(a,b)=>(m[b.id]||0)-(m[a.id]||0),least:(a,b)=>(m[a.id]||0)-(m[b.id]||0)};
 list.sort(so[S.sort]);
 const g=$('#grid');
@@ -548,6 +566,9 @@ if(t.id==='ov'){closeSheet();return}
 const vg=t.closest('[data-view-go]');if(vg){location.hash=vg.dataset.viewGo;return}
 const v=t.closest('[data-view]');if(v){location.hash=v.dataset.view;return}
 const mb=t.closest('[data-m]');if(mb){stM=mb.dataset.m;renderStats();window.scrollTo({top:0});return}
+const br=t.closest('[data-brand]');if(br){S.brand=S.brand===br.dataset.brand?null:br.dataset.brand;S.brandOpen=false;renderCloset();return}
+if(t.closest('[data-act="brands"]')){S.brandOpen=!S.brandOpen;renderBrands();return}
+if(t.closest('[data-act="brand-clear"]')){S.brand=null;renderCloset();return}
 const c=t.closest('[data-cat]');if(c){S.cat=c.dataset.cat;renderCloset();return}
 const it=t.closest('[data-item]');if(it){itemForm(byId(it.dataset.item));return}
 const ou=t.closest('[data-outfit]');if(ou){outfitForm(S.outfits.find(o=>o.id===ou.dataset.outfit));return}
