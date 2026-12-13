@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="robots" content="noindex">
 <meta name="theme-color" content="#24467a">
-<title>ตู้เสื้อผ้า</title>
+<title>แอปเก็บของ</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Prompt:wght@500;600&family=Noto+Sans+Thai:wght@400;500;600&display=swap" rel="stylesheet">
@@ -40,6 +40,11 @@ main{padding:14px 0 calc(130px + env(safe-area-inset-bottom))}
 .search input{border:0;background:none;outline:0;flex:1;font:inherit;font-size:16px;color:var(--ink);min-height:46px}
 select,input,textarea{font:inherit;font-size:16px;color:var(--ink)}
 .tools select{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:0 10px;min-height:48px;max-width:42%}
+.gsw{display:grid;grid-template-columns:repeat(auto-fit,minmax(0,1fr));gap:8px;margin:2px 0 12px}
+.gsw button{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;background:var(--card);border:1px solid var(--line);border-radius:14px;padding:8px 4px;min-height:68px;font:inherit;font-size:14px;color:inherit;cursor:pointer;text-align:center}
+.gsw button small{color:var(--mute);font-size:12px}
+.gsw button[aria-pressed=true]{background:var(--denim);border-color:var(--denim);color:#fff}
+.gsw button[aria-pressed=true] small{color:#fff;opacity:.85}
 .chips{display:flex;gap:8px;margin:12px -16px;padding:2px 16px}
 .chip{flex:none;display:flex;align-items:center;gap:6px;background:var(--card);border:1px solid var(--line);border-radius:999px;padding:0 14px 0 10px;min-height:44px;font-size:15px}
 .chip small{color:var(--mute);font-size:13px}
@@ -181,11 +186,12 @@ label.f,.lb{display:block;font-size:14px;color:var(--mute);margin:14px 0 5px}
 </head>
 <body>
 <header><div class="wrap">
-<div class="brand"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 7.5a2.2 2.2 0 1 1 2.2-2.2c0 1.1-2.2 1.6-2.2 3L3.2 15c-1 .8-.5 2.2.7 2.2h16.2c1.2 0 1.7-1.4.7-2.2L12 8.3"/></svg><div><h1>ตู้เสื้อผ้า</h1><p class="sub" id="sub">ส่งรูปเสื้อเข้าบอต Telegram ก็บันทึกลงตู้ได้เลย</p></div></div>
+<div class="brand"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 7.5a2.2 2.2 0 1 1 2.2-2.2c0 1.1-2.2 1.6-2.2 3L3.2 15c-1 .8-.5 2.2.7 2.2h16.2c1.2 0 1.7-1.4.7-2.2L12 8.3"/></svg><div><h1>แอปเก็บของ</h1><p class="sub" id="sub">ส่งรูปของเข้าบอต Telegram ก็บันทึกได้เลย</p></div></div>
 <div class="hs" id="hs"></div>
 </div></header>
 <main class="wrap">
 <div id="warn"></div>
+<div class="gsw" id="groups" role="group" aria-label="เลือกกลุ่ม"></div>
 <section id="v-closet">
 <div id="samp"></div>
 <div class="tools">
@@ -205,11 +211,11 @@ label.f,.lb{display:block;font-size:14px;color:var(--mute);margin:14px 0 5px}
 </section>
 <section id="v-stats" hidden><div id="stats"></div></section>
 <section id="v-backup" hidden class="bk">
-<div class="panel"><h2>ข้อมูลอยู่บนคลาวด์</h2><p>เสื้อผ้า ชุด และรูปเก็บในฐานข้อมูล Cloudflare ของคุณ เปิดจากเครื่องไหนก็เห็นเหมือนกัน ของที่ส่งเข้าบอต Telegram จะขึ้นที่นี่ด้วย</p><p id="usage" class="note"></p></div>
+<div class="panel"><h2>ข้อมูลอยู่บนคลาวด์</h2><p>ของทุกกลุ่ม ชุด และรูปเก็บในฐานข้อมูล Cloudflare ของคุณ เปิดจากเครื่องไหนก็เห็นเหมือนกัน ของที่ส่งเข้าบอต Telegram จะขึ้นที่นี่ด้วย</p><p id="usage" class="note"></p></div>
 <div class="panel"><h2>ย้ายข้อมูลจากแอปเดิม</h2><p>ถ้าเคยบันทึกไว้ในแอปตู้เสื้อผ้าแบบเก็บในเครื่อง ให้กด "ดาวน์โหลดไฟล์สำรอง" ในแอปเดิม แล้วเลือกไฟล์นั้นที่นี่ รูปจะถูกอัปโหลดขึ้นคลาวด์ด้วย</p><div class="btns"><label class="btn pri" id="imlb"><input type="file" id="im" accept=".json,application/json" class="vh"></label></div></div>
-<div class="panel"><h2>สำรองข้อมูล</h2><p>ได้ไฟล์ .json รายการเสื้อผ้าและชุดทั้งหมด (รูปยังอยู่บนคลาวด์)</p><div class="btns"><button class="btn sec" id="dl"></button><button class="btn sec" id="cp"></button></div></div>
+<div class="panel"><h2>สำรองข้อมูล</h2><p>ได้ไฟล์ .json รายการของและชุดทั้งหมด (รูปยังอยู่บนคลาวด์)</p><div class="btns"><button class="btn sec" id="dl"></button><button class="btn sec" id="cp"></button></div></div>
 <div class="panel"><h2>ข้อมูลตัวอย่าง</h2><p>ลองใส่เสื้อผ้าและชุดตัวอย่างเพื่อดูว่าแอปทำงานอย่างไร ลบออกได้ทีหลัง</p><div class="btns" id="sampbtns"></div></div>
-<div class="panel"><h2>ล้างข้อมูลทั้งหมด</h2><p>ลบเสื้อผ้า ชุด และรูปทั้งหมดบนคลาวด์ ย้อนกลับไม่ได้</p><div class="btns"><button class="btn dan" id="wipe"></button></div></div>
+<div class="panel"><h2>ล้างข้อมูลทั้งหมด</h2><p>ลบของ ชุด และรูปทั้งหมดบนคลาวด์ ย้อนกลับไม่ได้</p><div class="btns"><button class="btn dan" id="wipe"></button></div></div>
 </section>
 </main>
 <button class="fab" id="fab"></button>
@@ -246,9 +252,36 @@ coin:'M12 3.5a8.5 8.5 0 1 0 0 17 8.5 8.5 0 0 0 0-17zM9.5 8h3.7a1.9 1.9 0 0 1 0 3
 repeat:'M4 11V9a3 3 0 0 1 3-3h12l-3-3M20 13v2a3 3 0 0 1-3 3H5l3 3',
 copy:'M8 8h11v12H8zM5 16V4h11',
 spark:'M12 3l1.8 5.2L19 10l-5.2 1.8L12 17l-1.8-5.2L5 10l5.2-1.8zM18.5 15.5l.8 2.2 2.2.8-2.2.8-.8 2.2-.8-2.2-2.2-.8 2.2-.8z',
-lock:'M6 11h12v9.5H6zM8.5 11V8a3.5 3.5 0 0 1 7 0v3'};
-const ic=(n,c='i')=>`<svg class="${c}" viewBox="0 0 24 24" aria-hidden="true"><path d="${IC[n]}"/></svg>`;
-const CATS=[['top','เสื้อ'],['shirt','เสื้อเชิ้ต'],['bottom','กางเกง/กระโปรง'],['jeans','ยีนส์'],['dress','ชุดเดรส'],['outer','แจ็กเก็ต'],['suit','ชุดสูท'],['tie','เนกไท'],['hat','หมวก'],['belt','เข็มขัด'],['shoes','รองเท้า'],['bag','กระเป๋า'],['acc','เครื่องประดับ'],['other','อื่น ๆ']];
+lock:'M6 11h12v9.5H6zM8.5 11V8a3.5 3.5 0 0 1 7 0v3',
+phone:'M7.5 3h9v18h-9zM11 18h2',
+computer:'M5 5h14v10H5zM2.5 19h19l-1.5-4h-16z',
+tablet:'M4.5 3.5h15v17h-15zM11 17.5h2',
+camera:'M4 8h3l2-3h6l2 3h3v11.5H4zM12 17a3.8 3.8 0 1 0 0-7.6 3.8 3.8 0 0 0 0 7.6z',
+audio:'M4 15v-3a8 8 0 0 1 16 0v3M4 14h3v6H4zM17 14h3v6h-3z',
+wearable:'M8 6.5h8v11H8zM9.5 6.5l.5-3h4l.5 3M9.5 17.5l.5 3h4l.5-3M12 10v2.2l1.5 1',
+appliance:'M9 3v5M15 3v5M6.5 8h11v3a5.5 5.5 0 0 1-11 0zM12 16.5V21',
+gadget:'M3.5 8h15v8h-15zM18.5 10.5h2v3h-2zM6.5 10.5v3M9.5 10.5v3',
+eother:'M14.5 4a4.5 4.5 0 0 0-4.2 6.1L4 16.4 7.6 20l6.3-6.3A4.5 4.5 0 0 0 20 9.5l-2.8 2.8-3-.5-.5-3L16.5 4z',
+home:'M4 11l8-7 8 7M6 9.5V20h12V9.5M10 20v-5h4v5',
+kitchen:'M3.5 11h12v1a6 6 0 0 1-12 0zM15.5 12h5M7 4.5c-.8 1 .8 2 0 3M11 4.5c-.8 1 .8 2 0 3',
+personal:'M10 3h4v3h-4zM9 6h6l1.5 3v11.5h-9V9zM7.5 12h9',
+tools:'M13 4.5l6.5 6.5-2 2L11 6.5zM12 9.5l-8 8L6.5 20l8-8',
+sport:'M12 3.5a8.5 8.5 0 1 0 0 17 8.5 8.5 0 0 0 0-17zM12 3.5c-3 3-3 14 0 17M12 3.5c3 3 3 14 0 17M3.5 12h17',
+books:'M4 5.5c2.5-1.3 5.5-1.3 8 0v14c-2.5-1.3-5.5-1.3-8 0zM12 5.5c2.5-1.3 5.5-1.3 8 0v14c-2.5-1.3-5.5-1.3-8 0z',
+gother:'M3.5 7.5L12 3.5l8.5 4v9L12 20.5l-8.5-4zM3.5 7.5L12 11.5l8.5-4M12 11.5v9'};
+const ic=(n,c='i')=>`<svg class="${c}" viewBox="0 0 24 24" aria-hidden="true"><path d="${IC[n]||IC.other}"/></svg>`;
+// Groups drive the whole page: add a group here ([id, name, icon, categories]) and the switch, filters and forms pick it up.
+const GROUPS=[
+['clothes','เสื้อผ้า','top',[['top','เสื้อ'],['shirt','เสื้อเชิ้ต'],['bottom','กางเกง/กระโปรง'],['jeans','ยีนส์'],['dress','ชุดเดรส'],['outer','แจ็กเก็ต'],['suit','ชุดสูท'],['tie','เนกไท'],['hat','หมวก'],['belt','เข็มขัด'],['shoes','รองเท้า'],['bag','กระเป๋า'],['acc','เครื่องประดับ'],['other','อื่น ๆ']]],
+['elec','อุปกรณ์ไฟฟ้า','appliance',[['phone','โทรศัพท์'],['computer','คอมพิวเตอร์/โน้ตบุ๊ก'],['tablet','แท็บเล็ต'],['camera','กล้อง/เลนส์'],['audio','หูฟัง/ลำโพง'],['wearable','นาฬิกา/อุปกรณ์สวมใส่'],['appliance','เครื่องใช้ไฟฟ้าในบ้าน'],['gadget','อุปกรณ์เสริม'],['eother','อื่น ๆ']]],
+['goods','ของใช้ทั่วไป','gother',[['home','ของใช้ในบ้าน'],['kitchen','เครื่องครัว'],['personal','ของใช้ส่วนตัว'],['tools','เครื่องมือ'],['sport','กีฬา/กลางแจ้ง'],['books','หนังสือ/เครื่องเขียน'],['gother','อื่น ๆ']]]];
+const CATS=GROUPS.flatMap(g=>g[3]);
+const GROUP_OF=Object.fromEntries(GROUPS.flatMap(g=>g[3].map(c=>[c[0],g[0]])));
+const grp=g=>GROUPS.find(x=>x[0]===g)||GROUPS[0];
+const gCats=g=>grp(g)[3];
+const gName=g=>grp(g)[1];
+const gLast=g=>{const c=gCats(g);return c[c.length-1][0]};
+const gOf=i=>GROUPS.some(g=>g[0]===i.group)?i.group:(GROUP_OF[i.cat]||'clothes');
 const $=s=>document.querySelector(s);
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const pad=n=>String(n).padStart(2,'0');
@@ -259,18 +292,20 @@ const baht=n=>'฿'+Math.round(n||0).toLocaleString('th-TH');
 const fdate=s=>s?pd(s).toLocaleDateString('th-TH',{day:'numeric',month:'short',year:'2-digit'}):'';
 const fday=s=>pd(s).toLocaleDateString('th-TH',{weekday:'long',day:'numeric',month:'short'});
 const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,8);
-const catName=id=>(CATS.find(c=>c[0]===id)||CATS[CATS.length-1])[1];
+const catName=id=>(CATS.find(c=>c[0]===id)||[0,'อื่น ๆ'])[1];
 const okImg=s=>typeof s==='string'&&(/^data:image\/(jpeg|png|webp|gif);base64,/.test(s)||/^\/p\/[0-9a-f]{32}$/.test(s))?s:'';
 const thumb=(it,n)=>it&&it.photo?`<img src="${esc(it.photo)}" alt="" loading="lazy">`:ic(it?it.cat:n||'other');
 
-const S={items:[],outfits:[],view:'closet',cat:'all',q:'',sort:'new',used:false,brand:null,brandOpen:false};
+const S={items:[],outfits:[],group:(()=>{try{const g=localStorage.getItem('wd-group');return GROUP_OF[gLast(g)]===g&&g?g:'clothes'}catch(e){return 'clothes'}})(),view:'closet',cat:'all',q:'',sort:'new',used:false,brand:null,brandOpen:false};
 let KEY='',aiDraft={},stM=null,lastSug=[];
+const GI=()=>S.items.filter(i=>gOf(i)===S.group);
+const CL=()=>S.items.filter(i=>gOf(i)==='clothes');
 const KEY_LS='wd-cloud-key';
 
 
 function lockOut(){
-document.querySelectorAll('main section').forEach(s=>s.hidden=true);$('#tabs').innerHTML='';$('#fab').hidden=true;$('#hs').innerHTML='';
-$('#warn').innerHTML=`<div class="empty">${ic('lock')}<h3>เปิดจากลิงก์ในบอต Telegram</h3><p>พิมพ์ <b>/web</b> ในแชตบอตตู้เสื้อผ้าของคุณ แล้วแตะลิงก์ที่บอตส่งให้ หน้านี้จะจำไว้ในเครื่องนี้</p></div>`;
+document.querySelectorAll('main section').forEach(s=>s.hidden=true);$('#tabs').innerHTML='';$('#fab').hidden=true;$('#hs').innerHTML='';$('#groups').hidden=true;
+$('#warn').innerHTML=`<div class="empty">${ic('lock')}<h3>เปิดจากลิงก์ในบอต Telegram</h3><p>พิมพ์ <b>/web</b> ในแชตบอตแอปเก็บของของคุณ แล้วแตะลิงก์ที่บอตส่งให้ หน้านี้จะจำไว้ในเครื่องนี้</p></div>`;
 }
 async function api(path,opt={}){
 const r=await fetch('/api/'+path,{...opt,headers:{'x-key':KEY,'content-type':'application/json'}});
@@ -293,18 +328,19 @@ let tt;function toast(t){const e=$('#toast');e.textContent=t;e.classList.add('on
 function arm(btn,label,fn){if(btn.dataset.armed){fn();return}btn.dataset.armed=1;const old=btn.innerHTML;btn.innerHTML=label;setTimeout(()=>{if(btn.isConnected){delete btn.dataset.armed;btn.innerHTML=old}},3500)}
 
 
+function renderGroups(){$('#groups').innerHTML=GROUPS.map(g=>{const n=S.items.filter(i=>gOf(i)===g[0]).length;return `<button data-group="${g[0]}" aria-pressed="${S.group===g[0]}">${ic(g[2])}<span>${g[1]}</span><small>${n} ชิ้น</small></button>`}).join('')}
 function renderHead(){
 const mk=today().slice(0,7);
 const total=S.items.reduce((a,i)=>a+(i.price||0),0);
 const month=S.items.filter(i=>(i.date||'').startsWith(mk)).reduce((a,i)=>a+(i.price||0),0);
-$('#hs').innerHTML=[[S.items.length.toLocaleString('th-TH'),'ชิ้นในตู้'],[baht(total),'มูลค่ารวม'],[baht(month),'ซื้อเดือนนี้']].map(x=>`<div><b>${x[0]}</b><span>${x[1]}</span></div>`).join('');
+$('#hs').innerHTML=[[S.items.length.toLocaleString('th-TH'),'ชิ้นทุกกลุ่ม'],[baht(total),'มูลค่ารวม'],[baht(month),'ซื้อเดือนนี้']].map(x=>`<div><b>${x[0]}</b><span>${x[1]}</span></div>`).join('');
 }
 
 
 const brandKey=b=>{const k=String(b||'').toLowerCase().normalize('NFKD').replace(/[\u0300-\u036f]/g,'').replace(/\b(by|the|official|co|ltd)\b/g,' ').replace(/[^\p{L}\p{N}]+/gu,'');return k||'_none'};
-function brandGroups(){const g={};for(const i of S.items){const k=brandKey(i.brand);const x=g[k]||(g[k]={key:k,names:{},count:0,total:0,cover:null});x.count++;x.total+=i.price||0;if(i.brand)x.names[i.brand]=(x.names[i.brand]||0)+1;if(!x.cover&&i.photo)x.cover=i}
+function brandGroups(){const g={};for(const i of GI()){const k=brandKey(i.brand);const x=g[k]||(g[k]={key:k,names:{},count:0,total:0,cover:null});x.count++;x.total+=i.price||0;if(i.brand)x.names[i.brand]=(x.names[i.brand]||0)+1;if(!x.cover&&i.photo)x.cover=i}
 return Object.values(g).map(x=>({...x,name:x.key==='_none'?'ไม่ระบุแบรนด์':Object.entries(x.names).sort((a,b)=>b[1]-a[1])[0][0]})).sort((a,b)=>(a.key==='_none')-(b.key==='_none')||b.count-a.count||a.name.localeCompare(b.name))}
-function renderBrands(){const el=$('#brands');if(!S.items.length){el.innerHTML='';return}const gs=brandGroups();const sel=S.brand&&gs.find(x=>x.key===S.brand);if(S.brand&&!sel)S.brand=null;
+function renderBrands(){const el=$('#brands');if(!GI().length){el.innerHTML='';return}const gs=brandGroups();const sel=S.brand&&gs.find(x=>x.key===S.brand);if(S.brand&&!sel)S.brand=null;
 const ini=n=>esc(String(n).replace(/[^\p{L}\p{N}]/gu,'').slice(0,2).toUpperCase()||'?');
 el.innerHTML=`<div class="bbar"><button class="btn sec" data-act="brands" aria-expanded="${S.brandOpen}">${ic('other')}ดูตามแบรนด์ (${gs.filter(x=>x.key!=='_none').length})</button>${sel?`<button class="bsel" data-act="brand-clear" aria-label="ล้างตัวกรองแบรนด์">${esc(sel.name)} · ${sel.count} ชิ้น ${ic('x')}</button>`:''}</div>`+(S.brandOpen?`<div class="bgrid">${gs.map(x=>`<button class="bcard" data-brand="${esc(x.key)}" aria-pressed="${S.brand===x.key}"><span style="min-width:0"><b>${esc(x.name)}</b><small>${x.count} ชิ้น · ${baht(x.total)}</small></span></button>`).join('')}</div>`:'')}
 function renderCloset(){
@@ -312,22 +348,24 @@ const {m,last}=wearMap();
 renderBrands();
 const hasSample=S.items.some(i=>i.sample);
 $('#samp').innerHTML=hasSample?`<div class="samp"><span>ตอนนี้มีข้อมูลตัวอย่างอยู่ในตู้</span><button class="link" data-act="rm-sample">ลบตัวอย่าง</button></div>`:'';
-const count=c=>S.items.filter(i=>i.cat===c).length;
-$('#chips').innerHTML=`<button class="chip" data-cat="all" aria-pressed="${S.cat==='all'}">${ic('closet')}ทั้งหมด <small>${S.items.length}</small></button>`+CATS.filter(c=>count(c[0])||S.cat===c[0]).map(c=>`<button class="chip" data-cat="${c[0]}" aria-pressed="${S.cat===c[0]}">${ic(c[0])}${c[1]} <small>${count(c[0])}</small></button>`).join('')+(S.items.some(i=>i.hand==='used')||S.used?`<button class="chip" data-act="used" aria-pressed="${S.used}">${ic('repeat')}มือสอง <small>${S.items.filter(i=>i.hand==='used').length}</small></button>`:'');
+const GS=GI(),isC=S.group==='clothes';
+const count=c=>GS.filter(i=>i.cat===c).length;
+$('#chips').innerHTML=`<button class="chip" data-cat="all" aria-pressed="${S.cat==='all'}">${ic(grp(S.group)[2])}ทั้งหมด <small>${GS.length}</small></button>`+gCats(S.group).filter(c=>count(c[0])||S.cat===c[0]).map(c=>`<button class="chip" data-cat="${c[0]}" aria-pressed="${S.cat===c[0]}">${ic(c[0])}${c[1]} <small>${count(c[0])}</small></button>`).join('')+(GS.some(i=>i.hand==='used')||S.used?`<button class="chip" data-act="used" aria-pressed="${S.used}">${ic('repeat')}มือสอง <small>${GS.filter(i=>i.hand==='used').length}</small></button>`:'');
 const q=S.q.trim().toLowerCase();
-let list=S.items.filter(i=>(S.cat==='all'||i.cat===S.cat)&&(!S.brand||brandKey(i.brand)===S.brand)&&(!S.used||i.hand==='used')&&(!q||[i.name,i.brand,i.model,i.store,i.color,i.material,i.style,i.note].join(' ').toLowerCase().includes(q)));
+let list=GS.filter(i=>(S.cat==='all'||i.cat===S.cat)&&(!S.brand||brandKey(i.brand)===S.brand)&&(!S.used||i.hand==='used')&&(!q||[i.name,i.brand,i.model,i.store,i.color,i.material,i.style,i.serial,i.note].join(' ').toLowerCase().includes(q)));
 const so={new:(a,b)=>(b.date||'').localeCompare(a.date||'')||b.created-a.created,hi:(a,b)=>b.price-a.price,lo:(a,b)=>a.price-b.price,most:(a,b)=>(m[b.id]||0)-(m[a.id]||0),least:(a,b)=>(m[a.id]||0)-(m[b.id]||0)};
 list.sort(so[S.sort]);
 const g=$('#grid');
-if(!S.items.length){g.className='';g.innerHTML=`<div class="empty">${ic('closet')}<h3>ตู้ยังว่างอยู่</h3><p>ส่งรูปเสื้อเข้าบอต Telegram หรือเพิ่มจากหน้านี้ พร้อมรูปและราคา</p><button class="btn pri" data-act="add-item">${ic('plus')}เพิ่มชิ้นแรก</button><button class="btn sec" data-view-go="backup">ย้ายข้อมูลจากแอปเดิม</button></div>`;return}
-if(!list.length){g.className='';g.innerHTML=`<div class="empty"><h3>ไม่พบเสื้อผ้าที่ตรงกัน</h3><p>ลองเปลี่ยนคำค้นหรือหมวด</p></div>`;return}
+if(!S.items.length){g.className='';g.innerHTML=`<div class="empty">${ic('closet')}<h3>ยังไม่มีของในแอป</h3><p>ส่งรูปของเข้าบอต Telegram AI จะแยกกลุ่มและหมวดให้เอง หรือเพิ่มจากหน้านี้ พร้อมรูปและราคา</p><button class="btn pri" data-act="add-item">${ic('plus')}เพิ่มชิ้นแรก</button><button class="btn sec" data-view-go="backup">ย้ายข้อมูลจากแอปเดิม</button></div>`;return}
+if(!GS.length){g.className='';g.innerHTML=`<div class="empty">${ic(grp(S.group)[2])}<h3>ยังไม่มี${gName(S.group)}</h3><p>ส่งรูปเข้าบอต Telegram AI จะแยกกลุ่มให้เอง หรือเพิ่มจากหน้านี้</p><button class="btn pri" data-act="add-item">${ic('plus')}เพิ่มชิ้นแรก</button></div>`;return}
+if(!list.length){g.className='';g.innerHTML=`<div class="empty"><h3>ไม่พบของที่ตรงกัน</h3><p>ลองเปลี่ยนคำค้นหรือหมวด</p></div>`;return}
 g.className='grid';
-g.innerHTML=list.map(i=>{const w=m[i.id]||0;const sub=[i.hand==='used'?`มือสอง ${i.cond||10}/10`:'',i.brand,i.color].filter(Boolean).join(' · ')||catName(i.cat);return `<button class="card" data-item="${esc(i.id)}"><div class="ph">${thumb(i)}</div><div class="cb"><h3>${esc(i.name)}</h3><p>${esc(sub)}</p><div class="pr"><b>${baht(i.price)}</b><span class="badge${w?'':' zero'}">${w?`ใส่ ${w} ครั้ง`:'ยังไม่ใส่'}</span></div></div></button>`}).join('');
+g.innerHTML=list.map(i=>{const w=m[i.id]||0;const sub=[i.hand==='used'?`มือสอง ${i.cond||10}/10`:'',i.brand,i.color].filter(Boolean).join(' · ')||catName(i.cat);return `<button class="card" data-item="${esc(i.id)}"><div class="ph">${thumb(i)}</div><div class="cb"><h3>${esc(i.name)}</h3><p>${esc(sub)}</p><div class="pr"><b>${baht(i.price)}</b>${isC?`<span class="badge${w?'':' zero'}">${w?`ใส่ ${w} ครั้ง`:'ยังไม่ใส่'}</span>`:i.warranty?`<span class="badge${i.warranty>=today()?'':' zero'}">${i.warranty>=today()?'ประกันถึง '+fdate(i.warranty):'หมดประกัน'}</span>`:''}</div></div></button>`}).join('');
 }
 
 
 function renderOutfits(){
-$('#aiban').hidden=!S.items.length;
+$('#aiban').hidden=!CL().length;
 const days=[];for(let k=6;k>=0;k--){const d=new Date();d.setDate(d.getDate()-k);days.push(ymd(d))}
 const t=today();
 $('#week').innerHTML=days.map(d=>{const o=S.outfits.find(x=>x.date===d);const it=o&&!o.photo?byId(o.items[0]):null;const img=o?(o.photo?`<img src="${esc(o.photo)}" alt="">`:thumb(it,'top')):ic('plus');const dd=pd(d);return `<button class="day${d===t?' today':''}" data-day="${d}" aria-label="${esc(fday(d))}${o?' บันทึกแล้ว':''}"><small>${dd.toLocaleDateString('th-TH',{weekday:'short'})}</small><b>${dd.getDate()}</b><span class="th">${img}</span></button>`}).join('');
@@ -338,41 +376,44 @@ $('#olist').innerHTML=list.map(o=>{const its=o.items.map(byId).filter(Boolean);c
 
 
 function renderStats(){
-const el=$('#stats');
-if(!S.items.length){el.innerHTML=`<div class="empty">${ic('chart')}<h3>ยังไม่มีข้อมูลให้สรุป</h3><p>เมื่อเพิ่มเสื้อผ้าพร้อมราคาและวันที่ซื้อ หน้านี้จะสรุปค่าใช้จ่ายรายเดือนให้</p></div>`;return}
+const el=$('#stats');const ITEMS=GI(),isC=S.group==='clothes',GN=gName(S.group);
+if(!ITEMS.length){el.innerHTML=`<div class="empty">${ic('chart')}<h3>ยังไม่มีข้อมูล${GN}ให้สรุป</h3><p>เมื่อเพิ่ม${GN}พร้อมราคาและวันที่ซื้อ หน้านี้จะสรุปค่าใช้จ่ายรายเดือนให้</p></div>`;return}
 const {m,last}=wearMap();
 const mk=today().slice(0,7),yk=mk.slice(0,4);
 if(!stM)stM=mk;
 const sum=a=>a.reduce((s,i)=>s+(i.price||0),0);
-const inM=k=>S.items.filter(i=>(i.date||'').startsWith(k));
+const inM=k=>ITEMS.filter(i=>(i.date||'').startsWith(k));
 const addM=(k,d)=>{const x=pd(k+'-01');x.setMonth(x.getMonth()+d);return ymd(x).slice(0,7)};
 const mLabel=(k,o)=>pd(k+'-01').toLocaleDateString('th-TH',o||{month:'long',year:'numeric'});
-const minM=S.items.reduce((a,i)=>i.date&&i.date.slice(0,7)<a?i.date.slice(0,7):a,mk);
+const minM=ITEMS.reduce((a,i)=>i.date&&i.date.slice(0,7)<a?i.date.slice(0,7):a,mk);
 const cur=inM(stM),curSum=sum(cur),prevSum=sum(inM(addM(stM,-1)));
 const diff=curSum-prevSum;
-const cats=CATS.map(c=>{const a=cur.filter(i=>i.cat===c[0]);return[c,sum(a),a.length]}).filter(x=>x[2]).sort((a,b)=>b[1]-a[1]);
+const cats=gCats(S.group).map(c=>{const a=cur.filter(i=>i.cat===c[0]);return[c,sum(a),a.length]}).filter(x=>x[2]).sort((a,b)=>b[1]-a[1]);
 const cmax=Math.max(1,...cats.map(x=>x[1]));
 const months=[];for(let k=11;k>=0;k--){const key=addM(mk,-k);months.push([key,sum(inM(key))])}
 const mmax=Math.max(1,...months.map(x=>x[1]));
-const total=sum(S.items),year=sum(S.items.filter(i=>(i.date||'').startsWith(yk)));
+const total=sum(ITEMS),year=sum(ITEMS.filter(i=>(i.date||'').startsWith(yk)));
 const dates=new Set(S.outfits.map(o=>o.date)).size;
-const worn=S.items.filter(i=>m[i.id]);
+const worn=ITEMS.filter(i=>m[i.id]);
 const most=[...worn].sort((a,b)=>m[b.id]-m[a.id]).slice(0,5);
 const value=[...worn].filter(i=>i.price>0).sort((a,b)=>a.price/m[a.id]-b.price/m[b.id]).slice(0,5);
-const never=S.items.filter(i=>!m[i.id]).sort((a,b)=>b.price-a.price);
+const never=ITEMS.filter(i=>!m[i.id]).sort((a,b)=>b.price-a.price);
+const allTotal=S.items.reduce((a,i)=>a+(i.price||0),0);
+const wl=ITEMS.filter(i=>i.warranty&&i.warranty>=today()).sort((a,b)=>a.warranty.localeCompare(b.warranty)).slice(0,5);
 const row=(i,right,sub)=>`<button class="rk" data-item="${esc(i.id)}"><i>${thumb(i)}</i><div><b>${esc(i.name)}</b><small>${sub}</small></div><strong>${right}</strong></button>`;
-el.innerHTML=`<div class="panel" style="margin-top:0"><div class="mnav"><button data-act="m-prev" aria-label="เดือนก่อน" ${stM<=minM?'disabled':''}>‹</button><div><span>ค่าเสื้อผ้า ${mLabel(stM)}</span><b>${baht(curSum)}</b><span>${cur.length} ชิ้น · ${diff===0?'เท่ากับเดือนก่อน':(diff>0?'มากกว่า':'น้อยกว่า')+'เดือนก่อน '+(diff?baht(Math.abs(diff)):'')}</span></div><button data-act="m-next" aria-label="เดือนถัดไป" ${stM>=mk?'disabled':''}>›</button></div>
-${cats.length?`<h2 style="margin-top:16px">แยกตามหมวด</h2>${cats.map(x=>`<div class="bar"><span class="bic">${ic(x[0][0])}${x[0][1]}</span><div class="track"><div class="fill" style="width:${x[1]/cmax*100}%"></div></div><b>${baht(x[1])}</b></div>`).join('')}<h2 style="margin-top:16px">ที่ซื้อเดือนนี้</h2>${[...cur].sort((a,b)=>b.price-a.price).map(i=>row(i,baht(i.price),`${catName(i.cat)} · ${fdate(i.date)}${i.store?' · '+esc(i.store):''}`)).join('')}`:'<p class="note" style="text-align:center">เดือนนี้ไม่ได้ซื้อเสื้อผ้า</p>'}</div>
-<div class="panel"><h2>ค่าเสื้อผ้า 12 เดือนล่าสุด</h2>${months.map(x=>`<button class="bar btnrow${x[0]===stM?' sel':''}" data-m="${x[0]}"><span>${mLabel(x[0],{month:'short',year:'2-digit'})}</span><span class="track"><span class="fill${x[0]===stM?' now':''}" style="display:block;width:${x[1]/mmax*100}%"></span></span><b>${baht(x[1])}</b></button>`).join('')}<p class="note">เฉลี่ยเดือนละ ${baht(sum(months.map(x=>({price:x[1]})))/12)} · แตะแท่งเพื่อดูรายละเอียดเดือนนั้น</p></div>
+const warn=wl.length?`<div class="panel"><h2>ประกันที่ใกล้หมด</h2>${wl.map(i=>row(i,fdate(i.warranty),esc(catName(i.cat)))).join('')}</div>`:'';
+el.innerHTML=`<div class="panel" style="margin-top:0"><div class="mnav"><button data-act="m-prev" aria-label="เดือนก่อน" ${stM<=minM?'disabled':''}>‹</button><div><span>ค่า${GN} ${mLabel(stM)}</span><b>${baht(curSum)}</b><span>${cur.length} ชิ้น · ${diff===0?'เท่ากับเดือนก่อน':(diff>0?'มากกว่า':'น้อยกว่า')+'เดือนก่อน '+(diff?baht(Math.abs(diff)):'')}</span></div><button data-act="m-next" aria-label="เดือนถัดไป" ${stM>=mk?'disabled':''}>›</button></div>
+${cats.length?`<h2 style="margin-top:16px">แยกตามหมวด</h2>${cats.map(x=>`<div class="bar"><span class="bic">${ic(x[0][0])}${x[0][1]}</span><div class="track"><div class="fill" style="width:${x[1]/cmax*100}%"></div></div><b>${baht(x[1])}</b></div>`).join('')}<h2 style="margin-top:16px">ที่ซื้อเดือนนี้</h2>${[...cur].sort((a,b)=>b.price-a.price).map(i=>row(i,baht(i.price),`${catName(i.cat)} · ${fdate(i.date)}${i.store?' · '+esc(i.store):''}`)).join('')}`:'<p class="note" style="text-align:center">เดือนนี้ไม่ได้ซื้อ${GN}</p>'}</div>
+<div class="panel"><h2>ค่า${GN} 12 เดือนล่าสุด</h2>${months.map(x=>`<button class="bar btnrow${x[0]===stM?' sel':''}" data-m="${x[0]}"><span>${mLabel(x[0],{month:'short',year:'2-digit'})}</span><span class="track"><span class="fill${x[0]===stM?' now':''}" style="display:block;width:${x[1]/mmax*100}%"></span></span><b>${baht(x[1])}</b></button>`).join('')}<p class="note">เฉลี่ยเดือนละ ${baht(sum(months.map(x=>({price:x[1]})))/12)} · แตะแท่งเพื่อดูรายละเอียดเดือนนั้น</p></div>
 <div class="figs" style="margin-top:12px">
-<div class="fig"><span>${ic('closet')}มูลค่าทั้งตู้</span><b>${baht(total)}</b></div>
+<div class="fig"><span>${ic(grp(S.group)[2])}มูลค่า${GN}ทั้งหมด</span><b>${baht(total)}</b></div>
 <div class="fig"><span>${ic('coin')}ซื้อปีนี้</span><b>${baht(year)}</b></div>
-<div class="fig"><span>${ic('cal')}บันทึกชุดแล้ว</span><b>${dates} วัน</b></div>
-<div class="fig"><span>${ic('repeat')}ยังไม่เคยใส่</span><b>${never.length} ชิ้น</b></div>
-</div>
-<div class="panel"><h2>ใส่บ่อยที่สุด</h2>${most.length?most.map(i=>row(i,`${m[i.id]} ครั้ง`,`ใส่ล่าสุด ${fdate(last[i.id])}`)).join(''):'<p class="note">บันทึกชุดประจำวันแล้วรายการจะขึ้นที่นี่</p>'}</div>
+${isC?`<div class="fig"><span>${ic('cal')}บันทึกชุดแล้ว</span><b>${dates} วัน</b></div>
+<div class="fig"><span>${ic('repeat')}ยังไม่เคยใส่</span><b>${never.length} ชิ้น</b></div>`:`<div class="fig"><span>${ic('other')}จำนวน</span><b>${ITEMS.length} ชิ้น</b></div><div class="fig"><span>${ic('chart')}รวมทุกกลุ่ม</span><b>${baht(allTotal)}</b></div>`}
+</div>${isC?'':warn}
+${isC?`<div class="panel"><h2>ใส่บ่อยที่สุด</h2>${most.length?most.map(i=>row(i,`${m[i.id]} ครั้ง`,`ใส่ล่าสุด ${fdate(last[i.id])}`)).join(''):'<p class="note">บันทึกชุดประจำวันแล้วรายการจะขึ้นที่นี่</p>'}</div>
 <div class="panel"><h2>คุ้มที่สุด (ราคาต่อการใส่หนึ่งครั้ง)</h2>${value.length?value.map(i=>row(i,baht(i.price/m[i.id]),`ราคา ${baht(i.price)} · ใส่ ${m[i.id]} ครั้ง`)).join(''):'<p class="note">ยังไม่มีชิ้นที่ใส่แล้วและมีราคา</p>'}</div>
-${never.length?`<div class="panel"><h2>ยังไม่เคยใส่</h2>${never.slice(0,8).map(i=>row(i,baht(i.price),`ซื้อ ${fdate(i.date)||'-'}`)).join('')}${never.length>8?`<p class="note">และอีก ${never.length-8} ชิ้น</p>`:''}</div>`:''}`;
+${never.length?`<div class="panel"><h2>ยังไม่เคยใส่</h2>${never.slice(0,8).map(i=>row(i,baht(i.price),`ซื้อ ${fdate(i.date)||'-'}`)).join('')}${never.length>8?`<p class="note">และอีก ${never.length-8} ชิ้น</p>`:''}</div>`:''}`:''}`;
 }
 
 
@@ -386,18 +427,23 @@ const name=F('name').value.trim(),brand=F('brand').value.trim(),model=F('model')
 if(!curPhoto&&!brand&&!model&&!name){toast('ใส่รูป หรือกรอกยี่ห้อ/รุ่นก่อน');return}
 const useImg=!!(curPhoto&&IMG);
 const old=btn.innerHTML;btn.disabled=true;btn.innerHTML='AI กำลังดู...';$('#aires').innerHTML='';
-const prompt=`คุณเป็นผู้ช่วยจัดตู้เสื้อผ้า ${useImg?'ดูรูปเสื้อผ้าที่แนบมา 1 รูป':'ไม่มีรูป ใช้เฉพาะข้อมูลที่ผู้ใช้กรอก'}
+const prompt=`คุณเป็นผู้ช่วยจัดคลังของส่วนตัว ${useImg?'ดูรูปสิ่งของที่แนบมา 1 รูป':'ไม่มีรูป ใช้เฉพาะข้อมูลที่ผู้ใช้กรอก'}
 ข้อมูลที่ผู้ใช้กรอกไว้: ชื่อ "${name}" ยี่ห้อ "${brand}" รุ่น "${model}"
-งาน: ระบุว่าเป็นเสื้อผ้าชิ้นอะไร ยี่ห้อและรุ่นเท่าที่ดูได้จากโลโก้ ป้าย หรือดีไซน์ที่เห็นชัด ถ้าผู้ใช้กรอกยี่ห้อหรือรุ่นมาแล้ว ให้ใช้ความรู้ที่มีเกี่ยวกับรุ่นนั้นบรรยายลักษณะ และบอกถ้าสิ่งที่เห็นในรูปไม่ตรงกับที่กรอก อย่าแต่งข้อมูล ถ้าไม่แน่ใจให้ใส่ null กางเกงยีนส์ใช้ cat jeans แจ็กเก็ตยีนส์ใช้ outer เสื้อสูทหรือเบลเซอร์ใช้ suit เสื้อเชิ้ตที่มีปกและกระดุมผ่าหน้าใช้ shirt เนกไทใช้ tie หมวกทุกแบบใช้ hat เข็มขัดใช้ belt
+งาน: ระบุว่าเป็นของชิ้นอะไร อยู่กลุ่มไหน หมวดไหน ยี่ห้อและรุ่นเท่าที่ดูได้จากโลโก้ ป้าย หรือดีไซน์ที่เห็นชัด ถ้าผู้ใช้กรอกยี่ห้อหรือรุ่นมาแล้ว ให้ใช้ความรู้ที่มีเกี่ยวกับรุ่นนั้นบรรยายลักษณะ และบอกถ้าสิ่งที่เห็นในรูปไม่ตรงกับที่กรอก อย่าแต่งข้อมูล ถ้าไม่แน่ใจให้ใส่ null
+กลุ่มและหมวด (ใช้รหัสภาษาอังกฤษ):
+${GROUPS.map(g=>`- กลุ่ม ${g[0]} (${g[1]}): `+g[3].map(c=>c[0]+'='+c[1]).join(', ')).join('\n')}
+หลักเลือกกลุ่ม: เสื้อผ้า รองเท้า กระเป๋า เครื่องประดับ ใช้ clothes / ของที่ใช้ไฟฟ้าหรือแบตเตอรี่ รวมสายชาร์จ เคส อุปกรณ์เสริมของอุปกรณ์ไฟฟ้า ใช้ elec / ของอื่นทั้งหมด ใช้ goods
+หลักเลือกหมวดเสื้อผ้า: กางเกงยีนส์ใช้ jeans แจ็กเก็ตยีนส์ใช้ outer เสื้อสูทหรือเบลเซอร์ใช้ suit เสื้อเชิ้ตที่มีปกและกระดุมผ่าหน้าใช้ shirt เนกไทใช้ tie หมวกทุกแบบใช้ hat เข็มขัดใช้ belt นาฬิกาอัจฉริยะใช้ wearable ส่วนนาฬิกาธรรมดาใช้ acc
 ตอบเป็น JSON อย่างเดียว เป็นภาษาไทย (ชื่อยี่ห้อและรุ่นเขียนตามต้นฉบับ) รูปแบบ:
-{"name":"ชื่อสั้น ๆ เช่น แจ็กเก็ตยีนส์ทรง Type 1","cat":"top|shirt|bottom|jeans|dress|outer|suit|tie|hat|belt|shoes|bag|acc|other","brand":"หรือ null","model":"หรือ null","color":"สี","material":"เนื้อผ้า หรือ null","style":"สไตล์ เช่น คลาสสิก ลำลอง workwear","details":"2-3 ประโยค บรรยายทรง การตัดเย็บ จุดเด่น และแมทช์กับอะไรได้ดี","confidence":"สูง|กลาง|ต่ำ","mismatch":"ข้อสังเกตถ้าที่กรอกไม่ตรงกับรูป หรือ null","price_seen":ตัวเลขราคาที่เห็นชัดในรูป เช่น ป้ายราคาหรือหน้าร้านค้าออนไลน์ ถ้าไม่เห็นใส่ null,"currency":"สกุลเงินของราคานั้น เช่น THB USD JPY หรือ null"}
+{"name":"ชื่อสั้น ๆ","group":"clothes|elec|goods","cat":"รหัสหมวดจากรายการด้านบน","brand":"หรือ null","model":"หรือ null","color":"สี","material":"เนื้อผ้า (เฉพาะเสื้อผ้า) หรือ null","style":"สไตล์ (เฉพาะเสื้อผ้า) หรือ null","serial_seen":"หมายเลขซีเรียลถ้าเห็นชัดบนป้าย กล่อง หรือหน้าจอ ไม่งั้น null","details":"2-3 ประโยค บรรยายรูปทรง จุดเด่น และการใช้งาน","confidence":"สูง|กลาง|ต่ำ","mismatch":"ข้อสังเกตถ้าที่กรอกไม่ตรงกับรูป หรือ null","price_seen":ตัวเลขราคาที่เห็นชัดในรูป เช่น ป้ายราคาหรือหน้าร้านค้าออนไลน์ ถ้าไม่เห็นใส่ null,"currency":"สกุลเงินของราคานั้น เช่น THB USD JPY หรือ null"}
 เรื่องราคา: ใส่เฉพาะเมื่อเห็นตัวเลขราคาในรูปชัด ๆ ห้ามเดาราคาจากยี่ห้อหรือรุ่น`;
 try{
 const r=await SMP.json(prompt,useImg?{image:curPhoto}:{});
 if(!r||typeof r!=='object')throw{code:'invalid_json'};
 const fill=(n,v,max)=>{v=S2(v);if(v&&!F(n).value.trim())F(n).value=v.slice(0,max||60)};
-fill('name',r.name,80);fill('brand',r.brand);fill('model',r.model,80);fill('color',r.color,40);fill('material',r.material);fill('style',r.style);
-if(!name&&CATS.some(c=>c[0]===r.cat))F('cat').value=r.cat;
+fill('name',r.name,80);fill('brand',r.brand);fill('model',r.model,80);fill('color',r.color,40);
+if(!name){const rc=GROUP_OF[r.cat]?r.cat:(GROUPS.some(g=>g[0]===r.group)?gLast(r.group):'');if(rc)setGC(GROUP_OF[rc],rc)}
+const gNow=F('group').value;if(gNow==='clothes'){fill('material',r.material);fill('style',r.style)}if(gNow==='elec')fill('serial',r.serial_seen,60);
 let priceNote='';const seen=parseFloat(String(r.price_seen??'').replace(/[^\d.]/g,''));if(useImg&&seen>0){const cur=S2(r.currency).toUpperCase();if(!cur||cur==='THB'||cur==='฿'||cur==='บาท'){if(!F('price').value.trim()){F('price').value=seen;priceNote=`ใส่ราคา ${baht(seen)} จากรูปให้แล้ว`}}else priceNote=`เห็นราคาในรูป ${seen} ${esc(cur.slice(0,6))} ยังไม่ได้แปลงเป็นบาท`}
 const bm=[S2(r.brand),S2(r.model)].filter(Boolean).join(' ');
 aiDraft.ai=[S2(r.details),bm?`ยี่ห้อ/รุ่นที่ AI คิดว่าเป็น: ${bm} (ความมั่นใจ${S2(r.confidence)||'-'})`:'AI ระบุยี่ห้อ/รุ่นจากรูปไม่ได้',S2(r.mismatch)?'ข้อสังเกต: '+S2(r.mismatch):''].filter(Boolean).join('\n').slice(0,1200);
@@ -420,7 +466,7 @@ const f=new FormData(ev.target);const occ=S2(f.get('occ')),wea=S2(f.get('wea')),
 try{localStorage.setItem('wd-style',JSON.stringify({occ,wea,style,fresh}))}catch(e){}
 const {m,last}=wearMap();const d3=new Date();d3.setDate(d3.getDate()-3);const lim=ymd(d3);
 const recent=new Set(S.outfits.filter(o=>o.date>=lim).flatMap(o=>o.items));
-const lines=S.items.map(i=>[i.id,catName(i.cat),i.name,i.brand&&'ยี่ห้อ '+i.brand,i.model&&'รุ่น '+i.model,i.color&&'สี '+i.color,i.material&&'ผ้า '+i.material,i.style&&'สไตล์ '+i.style,i.hand==='used'&&`มือสอง สภาพ ${i.cond||10}/10`,`ใส่แล้ว ${m[i.id]||0} ครั้ง`,fresh&&recent.has(i.id)?'เพิ่งใส่ ควรเลี่ยง':''].filter(Boolean).join(' | ')).join('\n').slice(0,60000);
+const lines=CL().map(i=>[i.id,catName(i.cat),i.name,i.brand&&'ยี่ห้อ '+i.brand,i.model&&'รุ่น '+i.model,i.color&&'สี '+i.color,i.material&&'ผ้า '+i.material,i.style&&'สไตล์ '+i.style,i.hand==='used'&&`มือสอง สภาพ ${i.cond||10}/10`,`ใส่แล้ว ${m[i.id]||0} ครั้ง`,fresh&&recent.has(i.id)?'เพิ่งใส่ ควรเลี่ยง':''].filter(Boolean).join(' | ')).join('\n').slice(0,60000);
 const prompt=`คุณเป็นสไตลิสต์ส่วนตัว จัดชุด 3 แบบให้ผู้ใช้ โดยใช้เฉพาะเสื้อผ้าในตู้ด้านล่างเท่านั้น อ้างอิงด้วย id ตามรายการ
 โอกาส: ${occ}
 อากาศ: ${wea}
@@ -450,18 +496,19 @@ $('#wipe').innerHTML=`${ic('trash')}ล้างทั้งหมด`;
 const hs=S.items.some(i=>i.sample)||S.outfits.some(o=>o.sample);
 $('#sampbtns').innerHTML=hs?`<button class="btn dan" data-act="rm-sample">${ic('trash')}ลบข้อมูลตัวอย่าง</button>`:`<button class="btn sec" data-act="sample">${ic('plus')}ใส่ข้อมูลตัวอย่าง</button>`;
 const tgN=S.items.filter(i=>i.via==='telegram').length;
-$('#usage').textContent=`ตอนนี้มีเสื้อผ้า ${S.items.length} ชิ้น (จากบอต Telegram ${tgN} ชิ้น) ชุด ${S.outfits.length} วัน`;
+$('#usage').textContent=`ตอนนี้มีของ ${S.items.length} ชิ้น (${GROUPS.map(g=>g[1]+' '+S.items.filter(i=>gOf(i)===g[0]).length).join(' · ')} · จากบอต Telegram ${tgN} ชิ้น) ชุด ${S.outfits.length} วัน`;
 }
 
 
-const VIEWS=[['closet','ตู้เสื้อผ้า','closet'],['outfits','ชุดประจำวัน','cal'],['stats','สรุป','chart'],['backup','ข้อมูล','save']];
+const VIEWS=[['closet','คลังของ','gother'],['outfits','ชุดประจำวัน','cal'],['stats','สรุป','chart'],['backup','ข้อมูล','save']];
 function render(){
 if(!KEY){lockOut();return}
 renderHead();
 for(const v of VIEWS)$('#v-'+v[0]).hidden=S.view!==v[0];
+$('#groups').hidden=!(S.view==='closet'||S.view==='stats');renderGroups();
 $('#tabs').innerHTML=VIEWS.map(v=>`<button data-view="${v[0]}" ${S.view===v[0]?'aria-current="page"':''}>${ic(v[2])}${v[1]}</button>`).join('');
 const fab=$('#fab');
-if(S.view==='closet'){fab.hidden=!S.items.length;fab.innerHTML=ic('plus')+'เพิ่มเสื้อผ้า';fab.dataset.act='add-item'}
+if(S.view==='closet'){fab.hidden=!GI().length;fab.innerHTML=ic('plus')+'เพิ่ม'+gName(S.group);fab.dataset.act='add-item'}
 else if(S.view==='outfits'){fab.hidden=!S.outfits.length;fab.innerHTML=ic('plus')+'บันทึกชุดวันนี้';fab.dataset.act='add-outfit'}
 else fab.hidden=true;
 ({closet:renderCloset,outfits:renderOutfits,stats:renderStats,backup:renderBackup})[S.view]();
@@ -484,29 +531,38 @@ try{const d=await api('verify/'+encodeURIComponent(id),{method:'POST'});const k=
 catch(e){toast(({no_brand:'ใส่ยี่ห้อแล้วกดบันทึกก่อน จึงจะค้นเว็บได้',no_results:'ค้นสำเร็จ แต่ไม่เจอผลเลย',search_limited:'ค้นเว็บแบบฟรีครบโควตาชั่วคราว ลองใหม่อีกสักพัก'})[e&&e.code]||'ค้นไม่สำเร็จ (บริการค้นเว็บไม่ตอบ) ลองใหม่อีกครั้ง')}
 if(btn.isConnected){btn.disabled=false;btn.innerHTML=old}}
 function itemForm(it){
-const e=it||{id:'',name:'',cat:S.cat!=='all'?S.cat:'top',brand:'',price:'',date:today(),store:'',color:'',note:'',photo:''};
+const e=it||{id:'',name:'',group:S.group,cat:S.cat!=='all'&&GROUP_OF[S.cat]===S.group?S.cat:gCats(S.group)[0][0],brand:'',price:'',date:today(),store:'',color:'',note:'',photo:''};
+const eg=gOf(e),isC=eg==='clothes';
 aiDraft={};const {m,last}=wearMap();const w=m[e.id]||0;
-openSheet(it?'แก้ไขเสื้อผ้า':'เพิ่มเสื้อผ้า',`<form id="fi">
-${pickHtml(e.photo,'รูปเสื้อผ้า')}
-<div class="ai" id="aibox"><button type="button" class="btn pri" data-act="ai-id">${ic('spark')}ให้ AI ช่วยดูรูปและกรอกข้อมูล</button><p class="note">AI ดูจากรูป และจากยี่ห้อ/รุ่นที่คุณกรอกไว้ (ถ้ามี) แล้วเติมชื่อ หมวด ยี่ห้อ รุ่น สี เนื้อผ้า ให้ แก้ไขได้ก่อนบันทึก</p><div id="aires">${e.ai?`<div class="res"><span class="tag${e.verified?' ok':''}">${e.verified?'ยืนยันแล้ว':'AI คาดเดา ยังไม่ได้ยืนยันกับเว็บ'}</span><br>${esc(e.ai)}</div>`:''}</div>${it?`<button type="button" class="btn sec" data-act="verify" data-id="${esc(e.id)}" style="width:100%;margin-top:8px">🔎 ค้นเว็บยืนยันรุ่นและรายละเอียด</button><p class="note">ใช้ยี่ห้อและรุ่นที่บันทึกไว้ ถ้าเพิ่งแก้ ให้กดบันทึกก่อนค้น</p><div id="webres">${webHtml(e)}</div>`:''}</div>
-<label class="f" for="i-n">ชื่อ${e.via==='telegram'?'<span class="tg">จาก Telegram</span>':''}</label><input id="i-n" name="name" required maxlength="80" value="${esc(e.name)}" placeholder="เช่น เสื้อเชิ้ตลินินสีขาว">
-<span class="lb">หมวด</span><div class="catpick">${CATS.map(c=>`<label class="cp"><input type="radio" name="cat" value="${c[0]}" ${e.cat===c[0]?'checked':''}>${ic(c[0])}<span>${c[1]}</span></label>`).join('')}</div>
+openSheet(it?'แก้ไข'+gName(eg):'เพิ่ม'+gName(eg),`<form id="fi">
+${pickHtml(e.photo,'รูปของ')}
+<div class="ai" id="aibox"><button type="button" class="btn pri" data-act="ai-id">${ic('spark')}ให้ AI ช่วยดูรูปและกรอกข้อมูล</button><p class="note">AI ดูจากรูป และจากยี่ห้อ/รุ่นที่คุณกรอกไว้ (ถ้ามี) แล้วเติมชื่อ กลุ่ม หมวด ยี่ห้อ รุ่น สี ให้ แก้ไขได้ก่อนบันทึก</p><div id="aires">${e.ai?`<div class="res"><span class="tag${e.verified?' ok':''}">${e.verified?'ยืนยันแล้ว':'AI คาดเดา ยังไม่ได้ยืนยันกับเว็บ'}</span><br>${esc(e.ai)}</div>`:''}</div>${it?`<button type="button" class="btn sec" data-act="verify" data-id="${esc(e.id)}" style="width:100%;margin-top:8px">🔎 ค้นเว็บยืนยันรุ่นและรายละเอียด</button><p class="note">ใช้ยี่ห้อและรุ่นที่บันทึกไว้ ถ้าเพิ่งแก้ ให้กดบันทึกก่อนค้น</p><div id="webres">${webHtml(e)}</div>`:''}</div>
+<label class="f" for="i-n">ชื่อ${e.via==='telegram'?'<span class="tg">จาก Telegram</span>':''}</label><input id="i-n" name="name" required maxlength="80" value="${esc(e.name)}" placeholder="เช่น เสื้อเชิ้ตลินินสีขาว หรือ iPhone 15">
+<span class="lb">กลุ่ม</span><div class="catpick" id="gpick" style="grid-template-columns:repeat(${GROUPS.length},minmax(0,1fr))">${GROUPS.map(g=>`<label class="cp"><input type="radio" name="group" value="${g[0]}" ${eg===g[0]?'checked':''}>${ic(g[2])}<span>${g[1]}</span></label>`).join('')}</div>
+<span class="lb">หมวด</span><div class="catpick" id="cpick"></div>
 <div class="row2"><div><label class="f" for="i-p">ราคา (บาท)</label><input id="i-p" name="price" inputmode="decimal" value="${e.price===''||e.price===0&&!it?'':esc(e.price)}" placeholder="0"></div><div><label class="f" for="i-d">วันที่ซื้อ</label><input id="i-d" name="date" type="date" value="${esc(e.date)}"></div></div>
 <span class="lb">สภาพตอนซื้อ</span><div class="catpick" style="grid-template-columns:repeat(2,minmax(0,1fr))"><label class="cp"><input type="radio" name="hand" value="new" ${e.hand!=='used'?'checked':''}>${ic('spark')}<span>มือหนึ่ง</span></label><label class="cp"><input type="radio" name="hand" value="used" ${e.hand==='used'?'checked':''}>${ic('repeat')}<span>มือสอง</span></label></div>
 <label class="f" for="i-q">คะแนนสภาพ <b id="qv">${e.cond||10}</b>/10</label><input id="i-q" name="cond" type="range" min="1" max="10" step="1" value="${e.cond||10}" style="padding:0;min-height:44px;accent-color:var(--acc)">
 <div class="row2"><div><label class="f" for="i-b">ยี่ห้อ</label><input id="i-b" name="brand" maxlength="60" value="${esc(e.brand)}"></div><div><label class="f" for="i-m">รุ่น</label><input id="i-m" name="model" maxlength="80" value="${esc(e.model||'')}"></div></div>
-<div class="row2"><div><label class="f" for="i-c">สี</label><input id="i-c" name="color" maxlength="40" value="${esc(e.color)}" placeholder="เช่น ขาว, น้ำเงินเข้ม"></div><div><label class="f" for="i-t">เนื้อผ้า</label><input id="i-t" name="material" maxlength="60" value="${esc(e.material||'')}" placeholder="เช่น ลินิน, เดนิม"></div></div>
-<div class="row2"><div><label class="f" for="i-y">สไตล์</label><input id="i-y" name="style" maxlength="60" value="${esc(e.style||'')}" placeholder="เช่น คลาสสิก, ลำลอง"></div><div><label class="f" for="i-s">ร้านที่ซื้อ</label><input id="i-s" name="store" maxlength="60" value="${esc(e.store)}"></div></div>
+<div class="row2" id="elecrow" ${eg==='elec'?'':'hidden'}><div><label class="f" for="i-sn">หมายเลขซีเรียล</label><input id="i-sn" name="serial" maxlength="60" value="${esc(e.serial||'')}" placeholder="ไม่ใส่ก็ได้"></div><div><label class="f" for="i-w">ประกันถึงวันที่</label><input id="i-w" name="warranty" type="date" value="${esc(e.warranty||'')}"></div></div>
+<div class="row2"><div><label class="f" for="i-c">สี</label><input id="i-c" name="color" maxlength="40" value="${esc(e.color)}" placeholder="เช่น ขาว, น้ำเงินเข้ม"></div><div><label class="f" for="i-s">ร้านที่ซื้อ</label><input id="i-s" name="store" maxlength="60" value="${esc(e.store)}"></div></div>
+<div class="row2" id="clothrow" ${isC?'':'hidden'}><div><label class="f" for="i-t">เนื้อผ้า</label><input id="i-t" name="material" maxlength="60" value="${esc(e.material||'')}" placeholder="เช่น ลินิน, เดนิม"></div><div><label class="f" for="i-y">สไตล์</label><input id="i-y" name="style" maxlength="60" value="${esc(e.style||'')}" placeholder="เช่น คลาสสิก, ลำลอง"></div></div>
 <label class="f" for="i-o">โน้ต</label><textarea id="i-o" name="note" maxlength="300" placeholder="ไซซ์ วิธีซัก หรืออะไรก็ได้">${esc(e.note)}</textarea>
-${it?`<p class="meta">${e.hand==='used'?`ซื้อมือสอง สภาพ ${e.cond||10}/10 · `:''}ใส่แล้ว <b>${w} ครั้ง</b>${w?` · เฉลี่ยครั้งละ <b>${baht((e.price||0)/w)}</b> · ใส่ล่าสุด ${fdate(last[e.id])}`:' · ยังไม่เคยบันทึกว่าใส่'}</p>`:''}
+${it&&isC?`<p class="meta">${e.hand==='used'?`ซื้อมือสอง สภาพ ${e.cond||10}/10 · `:''}ใส่แล้ว <b>${w} ครั้ง</b>${w?` · เฉลี่ยครั้งละ <b>${baht((e.price||0)/w)}</b> · ใส่ล่าสุด ${fdate(last[e.id])}`:' · ยังไม่เคยบันทึกว่าใส่'}</p>`:''}
 <div class="acts">${it?`<button type="button" class="btn dan" data-act="del-item" data-id="${esc(e.id)}">${ic('trash')}ลบ</button>`:''}<button class="btn pri" type="submit" id="isave">${ic('check')}บันทึก</button></div></form>`);
-bindPhoto(e.photo,'รูปเสื้อผ้า');
+bindPhoto(e.photo,'รูปของ');
+setGC(eg,GROUP_OF[e.cat]===eg?e.cat:gLast(eg));
+$('#gpick').onchange=ev=>{const g=ev.target.value;if(GROUP_OF[gLast(g)])setGC(g,gCats(g)[0][0])};
 $('#i-q').oninput=ev=>{$('#qv').textContent=ev.target.value};
-$('#fi').onsubmit=async ev=>{ev.preventDefault();const sb=$('#isave');sb.disabled=true;const f=new FormData(ev.target);const v={...e,id:e.id||uid(),name:String(f.get('name')).trim()||'ไม่มีชื่อ',cat:f.get('cat')||'other',price:parseFloat(String(f.get('price')).replace(/[^\d.]/g,''))||0,date:f.get('date')||today(),brand:String(f.get('brand')).trim(),store:String(f.get('store')).trim(),color:String(f.get('color')).trim(),note:String(f.get('note')).trim(),model:String(f.get('model')).trim(),material:String(f.get('material')).trim(),style:String(f.get('style')).trim(),ai:aiDraft.ai??e.ai??'',hand:f.get('hand')==='used'?'used':'new',cond:Math.min(10,Math.max(1,parseInt(f.get('cond'))||10)),verified:!!(e.verified&&String(f.get('brand')).trim()===(e.brand||'')&&String(f.get('model')).trim()===(e.model||'')),photo:curPhoto,created:e.created||Date.now()};
+$('#fi').onsubmit=async ev=>{ev.preventDefault();const sb=$('#isave');sb.disabled=true;const f=new FormData(ev.target);const gv=GROUPS.some(g=>g[0]===f.get('group'))?f.get('group'):eg;const cv=GROUP_OF[f.get('cat')]===gv?f.get('cat'):gLast(gv);const wv=String(f.get('warranty')||'');
+const v={...e,id:e.id||uid(),name:String(f.get('name')).trim()||'ไม่มีชื่อ',group:gv,cat:cv,serial:String(f.get('serial')||'').trim().slice(0,60),warranty:/^\d{4}-\d\d-\d\d$/.test(wv)?wv:'',price:parseFloat(String(f.get('price')).replace(/[^\d.]/g,''))||0,date:f.get('date')||today(),brand:String(f.get('brand')).trim(),store:String(f.get('store')).trim(),color:String(f.get('color')).trim(),note:String(f.get('note')).trim(),model:String(f.get('model')).trim(),material:String(f.get('material')).trim(),style:String(f.get('style')).trim(),ai:aiDraft.ai??e.ai??'',hand:f.get('hand')==='used'?'used':'new',cond:Math.min(10,Math.max(1,parseInt(f.get('cond'))||10)),verified:!!(e.verified&&String(f.get('brand')).trim()===(e.brand||'')&&String(f.get('model')).trim()===(e.model||'')),photo:curPhoto,created:e.created||Date.now()};
 if(!await put('items',v)){sb.disabled=false;return}
 const k=S.items.findIndex(i=>i.id===v.id);if(k>=0)S.items[k]=v;else S.items.push(v);closeSheet();render();toast(it?'บันทึกการแก้ไขแล้ว':'เพิ่ม '+v.name+' แล้ว')};
 }
 
+function setGC(g,c){const f=$('#fi');if(!f)return;const gi=f.querySelector(`input[name="group"][value="${g}"]`);if(gi)gi.checked=true;
+$('#cpick').innerHTML=gCats(g).map(x=>`<label class="cp"><input type="radio" name="cat" value="${x[0]}" ${c===x[0]?'checked':''}>${ic(x[0])}<span>${x[1]}</span></label>`).join('');
+$('#elecrow').hidden=g!=='elec';$('#clothrow').hidden=g!=='clothes'}
 function outfitForm(o,date,pre){
 const e=o||{id:'',date:date||today(),items:pre?pre.items:[],photo:'',note:pre?pre.note:''};
 const sel=new Set(e.items.filter(byId));let fc='all';
@@ -520,10 +576,10 @@ ${pickHtml(e.photo,'รูปชุดวันนี้')}
 <div class="acts">${o?`<button type="button" class="btn dan" data-act="del-outfit" data-id="${esc(e.id)}">${ic('trash')}ลบ</button>`:''}<button class="btn pri" type="submit" id="osave">${ic('check')}บันทึกชุด</button></div></form>`);
 bindPhoto(e.photo,'รูปชุดวันนี้');
 const draw=()=>{
-if(!S.items.length){$('#ochips').innerHTML='';$('#pgrid').innerHTML=`<div class="note" style="grid-column:1/-1">ยังไม่มีเสื้อผ้าในตู้ <button type="button" class="link" data-act="add-item">เพิ่มเสื้อผ้าก่อน</button></div>`;return}
-const used=CATS.filter(c=>S.items.some(i=>i.cat===c[0]));
+if(!CL().length){$('#ochips').innerHTML='';$('#pgrid').innerHTML=`<div class="note" style="grid-column:1/-1">ยังไม่มีเสื้อผ้าในตู้ <button type="button" class="link" data-act="add-item">เพิ่มเสื้อผ้าก่อน</button></div>`;return}
+const used=gCats('clothes').filter(c=>CL().some(i=>i.cat===c[0]));
 $('#ochips').innerHTML=`<button type="button" class="chip" data-oc="all" aria-pressed="${fc==='all'}">ทั้งหมด</button>`+used.map(c=>`<button type="button" class="chip" data-oc="${c[0]}" aria-pressed="${fc===c[0]}">${ic(c[0])}${c[1]}</button>`).join('');
-const list=S.items.filter(i=>fc==='all'||i.cat===fc).sort((a,b)=>(sel.has(b.id)-sel.has(a.id))||(b.date||'').localeCompare(a.date||''));
+const list=CL().filter(i=>fc==='all'||i.cat===fc).sort((a,b)=>(sel.has(b.id)-sel.has(a.id))||(b.date||'').localeCompare(a.date||''));
 $('#pgrid').innerHTML=list.map(i=>`<button type="button" class="pt" data-pick="${esc(i.id)}" aria-pressed="${sel.has(i.id)}"><span class="ph">${thumb(i)}</span><em>${esc(i.name)}</em><span class="ck">${ic('check')}</span></button>`).join('');
 $('#selc').textContent=sel.size};
 draw();
@@ -539,7 +595,7 @@ async function removeItem(id){S.items=S.items.filter(i=>i.id!==id);await del('it
 
 async function addSample(){
 const d=k=>{const x=new Date();x.setDate(x.getDate()-k);return ymd(x)};
-const it=[['เสื้อเชิ้ตลินินสีขาว','top','Uniqlo',990,40,'ขาว'],['เสื้อโปโลสีกรม','top','Lacoste',3200,90,'กรม'],['กางเกงสแล็คสีเทา','bottom','Zara',1590,60,'เทา'],['กางเกงยีนส์ทรงตรง','bottom',"Levi's",2790,200,'น้ำเงิน'],['รองเท้าหนังสีน้ำตาล','shoes','Clarks',4500,150,'น้ำตาล'],['แจ็กเก็ตยีนส์มือสอง','outer',"Levi's",1200,12,'น้ำเงิน'],['นาฬิกาสายหนัง','acc','Casio',1890,300,'น้ำตาล']].map((a,n)=>({id:'smp'+n,name:a[0],cat:a[1],brand:a[2],price:a[3],date:d(a[4]),store:'',color:a[5],note:'ข้อมูลตัวอย่าง',photo:'',hand:n===5?'used':'new',cond:n===5?8:10,created:Date.now()-n,sample:true}));
+const it=[['เสื้อเชิ้ตลินินสีขาว','top','Uniqlo',990,40,'ขาว'],['เสื้อโปโลสีกรม','top','Lacoste',3200,90,'กรม'],['กางเกงสแล็คสีเทา','bottom','Zara',1590,60,'เทา'],['กางเกงยีนส์ทรงตรง','bottom',"Levi's",2790,200,'น้ำเงิน'],['รองเท้าหนังสีน้ำตาล','shoes','Clarks',4500,150,'น้ำตาล'],['แจ็กเก็ตยีนส์มือสอง','outer',"Levi's",1200,12,'น้ำเงิน'],['นาฬิกาสายหนัง','acc','Casio',1890,300,'น้ำตาล']].map((a,n)=>({id:'smp'+n,name:a[0],cat:a[1],brand:a[2],price:a[3],date:d(a[4]),store:'',color:a[5],note:'ข้อมูลตัวอย่าง',photo:'',group:'clothes',hand:n===5?'used':'new',cond:n===5?8:10,created:Date.now()-n,sample:true}));
 const ou=[[0,['smp0','smp2','smp4','smp6'],'ประชุมลูกค้า'],[1,['smp1','smp3'],'วันสบาย ๆ'],[3,['smp0','smp3','smp4'],'ประชุม BNI'],[5,['smp1','smp2','smp4','smp6'],'']].map((a,n)=>({id:'smpo'+n,date:d(a[0]),items:a[1],photo:'',note:a[2],created:Date.now()-n,sample:true}));
 for(const x of it){if(!byId(x.id)){S.items.push(x);await put('items',x)}}
 for(const x of ou){if(!S.outfits.some(o=>o.id===x.id)){S.outfits.push(x);await put('outfits',x)}}
@@ -549,15 +605,15 @@ async function rmSample(){for(const i of S.items.filter(i=>i.sample))await del('
 
 
 const dump=()=>JSON.stringify({app:'wardrobe',version:2,exported:new Date().toISOString(),items:S.items,outfits:S.outfits});
-const cleanItem=i=>i&&typeof i.id==='string'?{id:i.id.slice(0,40),name:String(i.name||'ไม่มีชื่อ').slice(0,80),cat:CATS.some(c=>c[0]===i.cat)?i.cat:'other',brand:String(i.brand||'').slice(0,60),price:Math.max(0,+i.price||0),date:/^\d{4}-\d\d-\d\d$/.test(i.date)?i.date:today(),store:String(i.store||'').slice(0,60),color:String(i.color||'').slice(0,40),note:String(i.note||'').slice(0,300),model:String(i.model||'').slice(0,80),material:String(i.material||'').slice(0,60),style:String(i.style||'').slice(0,60),ai:String(i.ai||'').slice(0,1200),hand:i.hand==='used'?'used':'new',cond:Math.min(10,Math.max(1,parseInt(i.cond)||10)),verified:false,photo:okImg(i.photo),created:+i.created||Date.now(),sample:!!i.sample,via:i.via==='telegram'?'telegram':undefined}:null;
+const cleanItem=i=>i&&typeof i.id==='string'?{id:i.id.slice(0,40),name:String(i.name||'ไม่มีชื่อ').slice(0,80),group:gOf(i),cat:GROUP_OF[i.cat]===gOf(i)?i.cat:gLast(gOf(i)),serial:String(i.serial||'').slice(0,60),warranty:/^\d{4}-\d\d-\d\d$/.test(i.warranty)?i.warranty:'',brand:String(i.brand||'').slice(0,60),price:Math.max(0,+i.price||0),date:/^\d{4}-\d\d-\d\d$/.test(i.date)?i.date:today(),store:String(i.store||'').slice(0,60),color:String(i.color||'').slice(0,40),note:String(i.note||'').slice(0,300),model:String(i.model||'').slice(0,80),material:String(i.material||'').slice(0,60),style:String(i.style||'').slice(0,60),ai:String(i.ai||'').slice(0,1200),hand:i.hand==='used'?'used':'new',cond:Math.min(10,Math.max(1,parseInt(i.cond)||10)),verified:false,photo:okImg(i.photo),created:+i.created||Date.now(),sample:!!i.sample,via:i.via==='telegram'?'telegram':undefined}:null;
 const cleanOut=o=>o&&typeof o.id==='string'&&/^\d{4}-\d\d-\d\d$/.test(o.date)?{id:o.id.slice(0,40),date:o.date,items:Array.isArray(o.items)?o.items.filter(x=>typeof x==='string').slice(0,40):[],photo:okImg(o.photo),note:String(o.note||'').slice(0,120),created:+o.created||Date.now(),sample:!!o.sample}:null;
 async function importText(t){let d;try{d=JSON.parse(t)}catch(e){toast('ไฟล์นี้อ่านไม่ได้');return}
 const its=(Array.isArray(d.items)?d.items:[]).map(cleanItem).filter(Boolean),ous=(Array.isArray(d.outfits)?d.outfits:[]).map(cleanOut).filter(Boolean);
-if(!its.length&&!ous.length){toast('ไม่พบข้อมูลตู้เสื้อผ้าในไฟล์นี้');return}
+if(!its.length&&!ous.length){toast('ไม่พบข้อมูลในไฟล์นี้');return}
 let n=0,fail=0;const tot=its.length+ous.length;
 for(const i of its){toast(`กำลังอัปโหลด ${++n}/${tot}`);if(!await put('items',i)){fail++;continue}const k=S.items.findIndex(x=>x.id===i.id);k>=0?S.items[k]=i:S.items.push(i)}
 for(const o of ous){toast(`กำลังอัปโหลด ${++n}/${tot}`);if(!await put('outfits',o)){fail++;continue}const k=S.outfits.findIndex(x=>x.id===o.id);k>=0?S.outfits[k]=o:S.outfits.push(o)}
-render();toast(fail?`นำเข้าแล้ว แต่ไม่สำเร็จ ${fail} รายการ ลองเลือกไฟล์เดิมอีกครั้ง`:`นำเข้าเสื้อผ้า ${its.length} ชิ้น ชุด ${ous.length} วันแล้ว`)}
+render();toast(fail?`นำเข้าแล้ว แต่ไม่สำเร็จ ${fail} รายการ ลองเลือกไฟล์เดิมอีกครั้ง`:`นำเข้าของ ${its.length} ชิ้น ชุด ${ous.length} วันแล้ว`)}
 
 
 document.addEventListener('click',async ev=>{
@@ -566,6 +622,7 @@ if(t.id==='ov'){closeSheet();return}
 const vg=t.closest('[data-view-go]');if(vg){location.hash=vg.dataset.viewGo;return}
 const v=t.closest('[data-view]');if(v){location.hash=v.dataset.view;return}
 const mb=t.closest('[data-m]');if(mb){stM=mb.dataset.m;renderStats();window.scrollTo({top:0});return}
+const gb=t.closest('[data-group]');if(gb){S.group=gb.dataset.group;S.cat='all';S.brand=null;S.brandOpen=false;S.used=false;try{localStorage.setItem('wd-group',S.group)}catch(e){}render();return}
 const br=t.closest('[data-brand]');if(br){S.brand=S.brand===br.dataset.brand?null:br.dataset.brand;S.brandOpen=false;renderCloset();return}
 if(t.closest('[data-act="brands"]')){S.brandOpen=!S.brandOpen;renderBrands();return}
 if(t.closest('[data-act="brand-clear"]')){S.brand=null;renderCloset();return}
@@ -578,7 +635,7 @@ const act=a.dataset.act;
 if(act==='close')closeSheet();
 else if(act==='add-item'){if($('#ov').classList.contains('open'))closeSheet();itemForm()}
 else if(act==='add-outfit')outfitForm();
-else if(act==='rm-photo'){curPhoto='';const lbl=$('#fo')?'รูปชุดวันนี้':'รูปเสื้อผ้า';$('#pick').outerHTML=pickHtml('',lbl);a.remove();bindPhoto('',lbl)}
+else if(act==='rm-photo'){curPhoto='';const lbl=$('#fo')?'รูปชุดวันนี้':'รูปของ';$('#pick').outerHTML=pickHtml('',lbl);a.remove();bindPhoto('',lbl)}
 else if(act==='del-item')arm(a,'แตะอีกครั้งเพื่อลบ',async()=>{await removeItem(a.dataset.id);closeSheet();render();toast('ลบแล้ว')});
 else if(act==='del-outfit')arm(a,'แตะอีกครั้งเพื่อลบ',async()=>{S.outfits=S.outfits.filter(o=>o.id!==a.dataset.id);await del('outfits',a.dataset.id);closeSheet();render();toast('ลบชุดแล้ว')});
 else if(act==='sample')addSample();

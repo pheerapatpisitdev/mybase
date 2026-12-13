@@ -16,3 +16,9 @@ binding = "AI"
 
 # Secret (set in the Cloudflare dashboard or with: npx wrangler secret put TELEGRAM_BOT_TOKEN)
 # TELEGRAM_BOT_TOKEN
+
+# The web page (public/index.html) is bundled into the worker, so a push deploys it too.
+[[rules]]
+type = "Text"
+globs = ["**/*.html"]
+fallthrough = true
