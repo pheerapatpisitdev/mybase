@@ -1,0 +1,290 @@
+// Wardrobe bot + API (Cloudflare Worker). Bindings: DB (D1), AI (Workers AI). Secret: TELEGRAM_BOT_TOKEN
+const MODEL = '@cf/google/gemma-4-26b-a4b-it';
+const CATS = { top: 'เสื้อ', bottom: 'กางเกง/กระโปรง', dress: 'ชุดเดรส', outer: 'แจ็กเก็ต', shoes: 'รองเท้า', bag: 'กระเป๋า', acc: 'เครื่องประดับ', other: 'อื่น ๆ' };
+const CAT_ICON = { top: '👕', bottom: '👖', dress: '👗', outer: '🧥', shoes: '👟', bag: '👜', acc: '⌚', other: '🏷️' };
+
+const json = (d, s = 200) => new Response(JSON.stringify(d), { status: s, headers: { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store' } });
+const rid = (n = 16) => [...crypto.getRandomValues(new Uint8Array(n))].map(b => b.toString(16).padStart(2, '0')).join('');
+const uid = () => Date.now().toString(36) + rid(3);
+const todayTH = () => new Date(Date.now() + 7 * 3600e3).toISOString().slice(0, 10);
+const baht = n => '฿' + Math.round(n || 0).toLocaleString('en-US');
+
+async function kvGet(env, k) { const r = await env.DB.prepare('SELECT v FROM kv WHERE k=?').bind(k).first(); return r ? r.v : null; }
+async function kvSet(env, k, v) { await env.DB.prepare('INSERT INTO kv(k,v) VALUES(?,?) ON CONFLICT(k) DO UPDATE SET v=excluded.v').bind(k, String(v)).run(); }
+async function sha(s) { const h = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(s)); return [...new Uint8Array(h)].map(b => b.toString(16).padStart(2, '0')).join(''); }
+const hookSecret = env => sha('wardrobe-hook:' + env.TELEGRAM_BOT_TOKEN).then(h => h.slice(0, 48));
+
+function b64(bytes) { let s = ''; const u = new Uint8Array(bytes); for (let i = 0; i < u.length; i += 0x8000) s += String.fromCharCode.apply(null, u.subarray(i, i + 0x8000)); return btoa(s); }
+function unb64(s) { const bin = atob(s); const u = new Uint8Array(bin.length); for (let i = 0; i < bin.length; i++) u[i] = bin.charCodeAt(i); return u; }
+
+async function savePhoto(env, bytes, mime) {
+  const id = rid(16);
+  await env.DB.prepare('INSERT INTO photos(id,mime,bytes,created) VALUES(?,?,?,?)').bind(id, mime || 'image/jpeg', bytes, Date.now()).run();
+  return '/p/' + id;
+}
+async function photoBytes(env, path) {
+  const m = /^\/p\/([0-9a-f]{32})$/.exec(path || ''); if (!m) return null;
+  const r = await env.DB.prepare('SELECT mime,bytes FROM photos WHERE id=?').bind(m[1]).first();
+  return r ? { mime: r.mime, bytes: new Uint8Array(r.bytes) } : null;
+}
+async function dropPhoto(env, path) { const m = /^\/p\/([0-9a-f]{32})$/.exec(path || ''); if (m) await env.DB.prepare('DELETE FROM photos WHERE id=?').bind(m[1]).run(); }
+// a data: URL becomes a stored photo; a /p/ path stays; anything else is dropped
+async function normPhoto(env, p) {
+  if (typeof p !== 'string' || !p) return '';
+  if (/^\/p\/[0-9a-f]{32}$/.test(p)) return p;
+  const m = /^data:(image\/(?:jpeg|png|webp|gif));base64,(.+)$/.exec(p);
+  if (!m) return '';
+  const bytes = unb64(m[2]); if (bytes.length > 1800000) return '';
+  return savePhoto(env, bytes, m[1]);
+}
+
+async function getItem(env, id) { const r = await env.DB.prepare('SELECT data FROM items WHERE id=?').bind(id).first(); return r ? JSON.parse(r.data) : null; }
+async function putRow(env, table, obj) { await env.DB.prepare(`INSERT INTO ${table}(id,data,updated) VALUES(?,?,?) ON CONFLICT(id) DO UPDATE SET data=excluded.data,updated=excluded.updated`).bind(obj.id, JSON.stringify(obj), Date.now()).run(); }
+
+/* ---------------- AI ---------------- */
+async function aiJSON(env, prompt, image) {
+  const content = [{ type: 'text', text: prompt }];
+  if (image) content.push({ type: 'image_url', image_url: { url: `data:${image.mime};base64,${b64(image.bytes)}` } });
+  const out = await env.AI.run(MODEL, {
+    messages: [{ role: 'user', content }],
+    max_completion_tokens: 1500, temperature: 0.3,
+    chat_template_kwargs: { enable_thinking: false },
+    response_format: { type: 'json_object' }
+  });
+  let txt = out && out.choices ? out.choices[0].message.content : (out && out.response);
+  if (typeof txt !== 'string') return txt;
+  txt = txt.replace(/^```(?:json)?\s*|\s*```$/g, '').trim();
+  return JSON.parse(txt);
+}
+const IDENTIFY = hint => `คุณเป็นผู้ช่วยจัดตู้เสื้อผ้า ดูรูปเสื้อผ้าที่แนบมา 1 รูป
+ข้อความที่ผู้ใช้พิมพ์มากับรูป: "${hint || ''}"
+งาน: ระบุว่าเป็นเสื้อผ้าชิ้นอะไร ยี่ห้อและรุ่นเท่าที่ดูได้จากโลโก้ ป้าย หรือดีไซน์ที่เห็นชัด ถ้าผู้ใช้พิมพ์ยี่ห้อหรือรุ่นมา ให้ใช้ตามนั้น อย่าแต่งข้อมูล ถ้าไม่แน่ใจให้ใส่ null
+ตอบเป็น JSON อย่างเดียว ภาษาไทย (ชื่อยี่ห้อและรุ่นเขียนตามต้นฉบับ) รูปแบบ:
+{"name":"ชื่อสั้น ๆ เช่น แจ็กเก็ตยีนส์ทรง Type 1","cat":"top|bottom|dress|outer|shoes|bag|acc|other","brand":"หรือ null","model":"หรือ null","color":"สี","material":"เนื้อผ้า หรือ null","style":"สไตล์ เช่น คลาสสิก ลำลอง workwear","details":"2-3 ประโยค บรรยายทรง จุดเด่น และแมทช์กับอะไรได้ดี","confidence":"สูง|กลาง|ต่ำ"}`;
+const S2 = v => (v == null || v === 'null') ? '' : String(v).trim();
+
+/* ---------------- Telegram ---------------- */
+async function tg(env, method, body) {
+  const r = await fetch(`https://api.telegram.org/bot${env.TELEGRAM_BOT_TOKEN}/${method}`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) });
+  return r.json();
+}
+async function tgFile(env, fileId) {
+  const f = await tg(env, 'getFile', { file_id: fileId });
+  if (!f.ok) return null;
+  const r = await fetch(`https://api.telegram.org/file/bot${env.TELEGRAM_BOT_TOKEN}/${f.result.file_path}`);
+  if (!r.ok) return null;
+  const p = f.result.file_path.toLowerCase();
+  return { bytes: new Uint8Array(await r.arrayBuffer()), mime: p.endsWith('.png') ? 'image/png' : p.endsWith('.webp') ? 'image/webp' : 'image/jpeg' };
+}
+const say = (env, chat, text, extra = {}) => tg(env, 'sendMessage', { chat_id: chat, text, parse_mode: 'HTML', disable_web_page_preview: true, ...extra });
+const h = s => String(s ?? '').replace(/[&<>]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' }[c]));
+
+async function pageLink(env, origin) {
+  let k = await kvGet(env, 'page_key');
+  if (!k) { k = rid(20); await kvSet(env, 'page_key', k); }
+  return `${origin}/#k=${k}`;
+}
+
+function parseCaption(t, it) {
+  t = (t || '').trim(); if (!t) return '';
+  let rest = t;
+  const used = /(?:มือสอง|มือ\s*2|second\s*hand|used)(?:\s*(\d{1,2})(?:\s*\/\s*10)?(?![\d,.]))?/i.exec(rest); if (used) { it.hand = 'used'; if (used[1]) it.cond = Math.min(10, Math.max(1, +used[1])); rest = rest.replace(used[0], ' '); }
+  const cond = /(?:สภาพ|cond(?:ition)?)\s*(\d{1,2})(?:\s*\/\s*10)?/i.exec(rest); if (cond) { it.cond = Math.min(10, Math.max(1, +cond[1])); rest = rest.replace(cond[0], ' '); }
+  if (/มือหนึ่ง|มือ\s*1|ใหม่/.test(rest)) it.hand = 'new';
+  const lab = { 'ยี่ห้อ': 'brand', 'แบรนด์': 'brand', 'รุ่น': 'model', 'สี': 'color', 'ร้าน': 'store', 'ชื่อ': 'name', 'ผ้า': 'material', 'โน้ต': 'note' };
+  for (const [w, f] of Object.entries(lab)) { const m = new RegExp(w + '\\s*[:：]?\\s*([^,\\n]+)').exec(rest); if (m) { it[f] = m[1].trim().slice(0, 80); rest = rest.replace(m[0], ' '); } }
+  const price = /(?:฿|ราคา\s*)?(\d[\d,]*(?:\.\d+)?)\s*(?:บาท|฿|thb)?/i.exec(rest); if (price) { it.price = parseFloat(price[1].replace(/,/g, '')) || 0; rest = rest.replace(price[0], ' '); }
+  const d = /(\d{4}-\d{2}-\d{2})/.exec(t); if (d) it.date = d[1];
+  return rest.replace(/\s+/g, ' ').trim();
+}
+
+function summary(it) {
+  const lines = [
+    `${CAT_ICON[it.cat] || '🏷️'} <b>${h(it.name)}</b>`,
+    `💰 ${it.price ? baht(it.price) : 'ยังไม่ใส่ราคา'}   📅 ${h(it.date)}`,
+    [it.brand && `ยี่ห้อ ${h(it.brand)}`, it.model && `รุ่น ${h(it.model)}`].filter(Boolean).join(' · '),
+    [it.color && `สี ${h(it.color)}`, it.material && `ผ้า ${h(it.material)}`, it.style && h(it.style)].filter(Boolean).join(' · '),
+    it.hand === 'used' ? `♻️ มือสอง สภาพ ${it.cond || 10}/10` : '✨ มือหนึ่ง',
+  ].filter(Boolean);
+  return lines.join('\n');
+}
+function itemKeyboard(it) {
+  const cats = Object.keys(CATS).map(c => ({ text: (it.cat === c ? '✅ ' : '') + CAT_ICON[c] + ' ' + CATS[c].split('/')[0], callback_data: `c:${it.id}:${c}` }));
+  return { inline_keyboard: [cats.slice(0, 4), cats.slice(4), [{ text: it.hand === 'used' ? '✨ เปลี่ยนเป็นมือหนึ่ง' : '♻️ เปลี่ยนเป็นมือสอง', callback_data: `h:${it.id}` }, { text: '🗑 ลบชิ้นนี้', callback_data: `d:${it.id}` }]] };
+}
+const HELP = `วิธีใช้ 👇
+📸 ส่งรูปเสื้อผ้า 1 รูป พิมพ์คำบรรยายรูปได้ เช่น <code>590 Uniqlo มือสอง สภาพ 8</code>
+✏️ หลังบันทึก พิมพ์แก้ชิ้นล่าสุดได้ เช่น <code>590</code> · <code>ยี่ห้อ Levi's</code> · <code>รุ่น 501</code> · <code>สี น้ำเงิน</code> · <code>ร้าน ตลาดนัด</code> · <code>ชื่อ ยีนส์ตัวโปรด</code> · <code>มือสอง 8</code>
+🌐 /web เปิดหน้าตู้เสื้อผ้า
+❓ /help ดูวิธีใช้`;
+
+async function onUpdate(env, u, origin) {
+  const msg = u.message || u.edited_message;
+  const cb = u.callback_query;
+  const from = (msg && msg.from) || (cb && cb.from);
+  if (!from) return;
+  let owner = await kvGet(env, 'owner_id');
+  const chat = msg ? msg.chat.id : cb.message.chat.id;
+
+  if (!owner) {
+    if (msg && /^\/start/.test(msg.text || '')) {
+      await kvSet(env, 'owner_id', from.id); owner = String(from.id);
+      const link = await pageLink(env, origin);
+      await say(env, chat, `👋 สวัสดีครับ บอตนี้ผูกกับบัญชี Telegram ของคุณแล้ว คนอื่นใช้ไม่ได้\n\n${HELP}\n\n🔗 <a href="${link}">เปิดหน้าตู้เสื้อผ้า</a> (ลิงก์นี้มีรหัสส่วนตัว อย่าส่งต่อ)`);
+    } else if (msg) await say(env, chat, 'พิมพ์ /start เพื่อเริ่มใช้งานครับ');
+    return;
+  }
+  if (String(from.id) !== String(owner)) { if (msg) await say(env, chat, 'บอตนี้เป็นของส่วนตัวครับ'); return; }
+
+  if (cb) {
+    const [k, id, v] = (cb.data || '').split(':');
+    const it = await getItem(env, id);
+    if (!it) { await tg(env, 'answerCallbackQuery', { callback_query_id: cb.id, text: 'ไม่พบชิ้นนี้แล้ว' }); return; }
+    if (k === 'd') {
+      await env.DB.prepare('DELETE FROM items WHERE id=?').bind(id).run(); await dropPhoto(env, it.photo);
+      await tg(env, 'editMessageText', { chat_id: chat, message_id: cb.message.message_id, text: `🗑 ลบ ${it.name} แล้ว` });
+      await tg(env, 'answerCallbackQuery', { callback_query_id: cb.id, text: 'ลบแล้ว' }); return;
+    }
+    if (k === 'c' && CATS[v]) it.cat = v;
+    if (k === 'h') it.hand = it.hand === 'used' ? 'new' : 'used';
+    await putRow(env, 'items', it);
+    await tg(env, 'editMessageText', { chat_id: chat, message_id: cb.message.message_id, text: summary(it), parse_mode: 'HTML', reply_markup: itemKeyboard(it) });
+    await tg(env, 'answerCallbackQuery', { callback_query_id: cb.id, text: 'แก้แล้ว' });
+    return;
+  }
+
+  const text = (msg.text || '').trim();
+  if (/^\/start|^\/help/.test(text)) { await say(env, chat, HELP); return; }
+  if (/^\/web|^\/key/.test(text)) { await say(env, chat, `🔗 <a href="${await pageLink(env, origin)}">เปิดหน้าตู้เสื้อผ้า</a>\nลิงก์นี้มีรหัสส่วนตัว อย่าส่งต่อ`); return; }
+
+  let fileId = null;
+  if (msg.photo && msg.photo.length) {
+    const ok = msg.photo.filter(p => Math.max(p.width, p.height) <= 1280);
+    fileId = (ok.length ? ok[ok.length - 1] : msg.photo[0]).file_id;
+  } else if (msg.document && /^image\/(jpeg|png|webp)$/.test(msg.document.mime_type || '') && msg.document.file_size < 1800000) fileId = msg.document.file_id;
+
+  if (fileId) {
+    await tg(env, 'sendChatAction', { chat_id: chat, action: 'typing' });
+    const img = await tgFile(env, fileId);
+    if (!img || img.bytes.length > 1800000) { await say(env, chat, '⚠️ รับรูปนี้ไม่ได้ ลองส่งเป็นรูปปกติ (ไม่ใช่ไฟล์) อีกครั้งครับ'); return; }
+    const it = { id: uid(), name: '', cat: 'other', brand: '', model: '', price: 0, date: todayTH(), store: '', color: '', material: '', style: '', note: '', ai: '', hand: 'new', cond: 10, verified: false, photo: '', created: Date.now(), via: 'telegram' };
+    const rest = parseCaption(msg.caption, it);
+    it.photo = await savePhoto(env, img.bytes, img.mime);
+    let aiNote = '';
+    try {
+      const r = await aiJSON(env, IDENTIFY(msg.caption), img);
+      const fill = (f, v, max = 60) => { v = S2(v); if (v && !it[f]) it[f] = v.slice(0, max); };
+      fill('name', r.name, 80); fill('brand', r.brand); fill('model', r.model, 80); fill('color', r.color, 40); fill('material', r.material); fill('style', r.style);
+      if (CATS[r.cat]) it.cat = r.cat;
+      const bm = [S2(r.brand), S2(r.model)].filter(Boolean).join(' ');
+      it.ai = [S2(r.details), bm ? `ยี่ห้อ/รุ่นที่ AI คิดว่าเป็น: ${bm} (ความมั่นใจ${S2(r.confidence) || '-'})` : 'AI ระบุยี่ห้อ/รุ่นจากรูปไม่ได้'].filter(Boolean).join('\n').slice(0, 1200);
+    } catch (e) { aiNote = '\n\n⚠️ AI อ่านรูปไม่สำเร็จ (อาจเกินโควตาฟรีวันนี้) บันทึกรูปไว้แล้ว แก้ข้อมูลเองได้'; }
+    if (!it.name) it.name = rest || 'เสื้อผ้าใหม่';
+    await putRow(env, 'items', it);
+    await env.DB.prepare('INSERT INTO pending(chat_id,item_id,created) VALUES(?,?,?) ON CONFLICT(chat_id) DO UPDATE SET item_id=excluded.item_id,created=excluded.created').bind(String(chat), it.id, Date.now()).run();
+    await say(env, chat, `✅ บันทึกลงตู้แล้ว\n\n${summary(it)}${it.ai ? `\n\n🤖 <i>AI คาดเดา ยังไม่ได้ยืนยันกับเว็บ</i>` : ''}${aiNote}\n\n✏️ พิมพ์แก้ได้ เช่น <code>590</code> หรือ <code>ยี่ห้อ Uniqlo</code>`, { reply_markup: itemKeyboard(it) });
+    return;
+  }
+
+  if (text) {
+    const p = await env.DB.prepare('SELECT item_id FROM pending WHERE chat_id=?').bind(String(chat)).first();
+    const it = p && await getItem(env, p.item_id);
+    if (!it) { await say(env, chat, HELP); return; }
+    const before = JSON.stringify(it);
+    const rest = parseCaption(text, it);
+    if (JSON.stringify(it) === before) {
+      if (rest) { it.note = (it.note ? it.note + ' ' : '') + rest.slice(0, 200); }
+      else { await say(env, chat, HELP); return; }
+    }
+    await putRow(env, 'items', it);
+    await say(env, chat, `✏️ แก้แล้ว\n\n${summary(it)}`, { reply_markup: itemKeyboard(it) });
+    return;
+  }
+  await say(env, chat, HELP);
+}
+
+/* ---------------- HTTP ---------------- */
+export default {
+  async fetch(req, env, ctx) {
+    const url = new URL(req.url);
+    const origin = url.origin;
+    try {
+      if (url.pathname === '/tg' && req.method === 'POST') {
+        if (!env.TELEGRAM_BOT_TOKEN) return new Response('no token', { status: 503 });
+        if (req.headers.get('x-telegram-bot-api-secret-token') !== await hookSecret(env)) return new Response('forbidden', { status: 403 });
+        const u = await req.json();
+        ctx.waitUntil(onUpdate(env, u, origin).catch(e => console.log('update error', e && e.stack)));
+        return new Response('ok');
+      }
+      if (url.pathname === '/setup') {
+        if (!env.TELEGRAM_BOT_TOKEN) return page('ยังไม่ได้ใส่ TELEGRAM_BOT_TOKEN', 'เพิ่ม secret ชื่อ TELEGRAM_BOT_TOKEN ใน Cloudflare ก่อน แล้วเปิดหน้านี้อีกครั้ง');
+        const r = await tg(env, 'setWebhook', { url: origin + '/tg', secret_token: await hookSecret(env), allowed_updates: ['message', 'edited_message', 'callback_query'], drop_pending_updates: true });
+        await tg(env, 'setMyCommands', { commands: [{ command: 'web', description: 'เปิดหน้าตู้เสื้อผ้า' }, { command: 'help', description: 'วิธีใช้' }] });
+        const me = await tg(env, 'getMe', {});
+        if (!r.ok) return page('เชื่อมบอตไม่สำเร็จ', 'ตรวจว่า token ถูกต้อง แล้วลองใหม่');
+        const owner = await kvGet(env, 'owner_id');
+        return page('✅ เชื่อมบอตแล้ว', owner ? `บอต @${me.result.username} พร้อมใช้` : `เปิด Telegram ไปที่ @${me.result.username} แล้วพิมพ์ /start คนแรกที่พิมพ์จะเป็นเจ้าของบอต`);
+      }
+      const pm = /^\/p\/([0-9a-f]{32})$/.exec(url.pathname);
+      if (pm) {
+        const ph = await photoBytes(env, url.pathname);
+        if (!ph) return new Response('not found', { status: 404 });
+        return new Response(ph.bytes, { headers: { 'content-type': ph.mime, 'cache-control': 'private, max-age=31536000, immutable' } });
+      }
+      if (url.pathname.startsWith('/api/')) return api(req, env, url);
+      if (url.pathname === '/' || url.pathname === '/index.html') {
+        const html = await kvGet(env, 'page_html');
+        return new Response(html || 'page missing', { headers: { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-store', 'referrer-policy': 'no-referrer', 'x-frame-options': 'DENY' } });
+      }
+      return new Response('not found', { status: 404 });
+    } catch (e) { console.log(e && e.stack); return json({ error: 'server' }, 500); }
+  }
+};
+function page(t, d) { return new Response(`<!doctype html><meta charset=utf-8><meta name=viewport content="width=device-width,initial-scale=1"><body style="font:18px system-ui;padding:24px;max-width:520px;margin:auto"><h2>${t}</h2><p>${d}</p>`, { headers: { 'content-type': 'text/html; charset=utf-8' } }); }
+
+async function api(req, env, url) {
+  const key = await kvGet(env, 'page_key');
+  if (!key || req.headers.get('x-key') !== key) return json({ error: 'unauthorized' }, 401);
+  const parts = url.pathname.split('/').filter(Boolean); // api, x, id
+  const m = req.method;
+  if (parts[1] === 'all' && m === 'GET') {
+    const [a, b] = await env.DB.batch([env.DB.prepare('SELECT data FROM items'), env.DB.prepare('SELECT data FROM outfits')]);
+    return json({ items: a.results.map(r => JSON.parse(r.data)), outfits: b.results.map(r => JSON.parse(r.data)) });
+  }
+  if (parts[1] === 'all' && m === 'DELETE') {
+    await env.DB.batch([env.DB.prepare('DELETE FROM items'), env.DB.prepare('DELETE FROM outfits'), env.DB.prepare('DELETE FROM photos'), env.DB.prepare('DELETE FROM pending')]);
+    return json({ ok: true });
+  }
+  if ((parts[1] === 'items' || parts[1] === 'outfits') && parts[2]) {
+    const id = decodeURIComponent(parts[2]).slice(0, 40);
+    const old = await env.DB.prepare(`SELECT data FROM ${parts[1]} WHERE id=?`).bind(id).first();
+    const prev = old ? JSON.parse(old.data) : null;
+    if (m === 'DELETE') {
+      await env.DB.prepare(`DELETE FROM ${parts[1]} WHERE id=?`).bind(id).run();
+      if (prev) await dropPhoto(env, prev.photo);
+      return json({ ok: true });
+    }
+    if (m === 'PUT') {
+      const body = await req.json();
+      if (!body || typeof body !== 'object') return json({ error: 'bad' }, 400);
+      body.id = id;
+      body.photo = await normPhoto(env, body.photo);
+      if (prev && prev.photo && prev.photo !== body.photo) await dropPhoto(env, prev.photo);
+      const s = JSON.stringify(body); if (s.length > 200000) return json({ error: 'too big' }, 413);
+      await putRow(env, parts[1], body);
+      return json({ ok: true, photo: body.photo });
+    }
+  }
+  if (parts[1] === 'ai' && m === 'POST') {
+    const { prompt, image } = await req.json();
+    if (typeof prompt !== 'string' || prompt.length > 70000) return json({ error: 'bad' }, 400);
+    let img = null;
+    if (typeof image === 'string' && image) {
+      if (image.startsWith('/p/')) img = await photoBytes(env, image);
+      else { const mm = /^data:(image\/(?:jpeg|png|webp));base64,(.+)$/.exec(image); if (mm) img = { mime: mm[1], bytes: unb64(mm[2]) }; }
+    }
+    try { return json({ result: await aiJSON(env, prompt, img) }); }
+    catch (e) { const s = String(e && e.message || e); return json({ error: /limit|quota|429|neuron/i.test(s) ? 'rate_limited' : 'ai_failed', detail: s.slice(0, 200) }, 502); }
+  }
+  return json({ error: 'not found' }, 404);
+}

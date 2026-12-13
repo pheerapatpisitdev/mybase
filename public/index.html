@@ -1,0 +1,580 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="robots" content="noindex">
+<meta name="theme-color" content="#24467a">
+<title>ตู้เสื้อผ้า</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Prompt:wght@500;600&family=Noto+Sans+Thai:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;
+--bg:light-dark(#f3f6fb,#0e141d);--card:light-dark(#fff,#18212e);--ink:light-dark(#152033,#eef2f8);--mute:light-dark(#566275,#9ba7b9);
+--line:light-dark(#dde4ee,#2a3646);--denim:light-dark(#24467a,#2f5592);--soft:light-dark(#e3ebf7,#1d2b42);--tab:light-dark(#24467a,#9dbcf0);
+--acc:light-dark(#e2502f,#ff7a5c)}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 'Noto Sans Thai',system-ui,sans-serif;overflow-x:clip;-webkit-tap-highlight-color:transparent}
+h1,h2,h3,.btn,.fig b{font-family:Prompt,'Noto Sans Thai',sans-serif;font-weight:600;line-height:1.15}
+h2{font-size:20px;margin:22px 0 10px}
+button{font:inherit;color:inherit;cursor:pointer}
+button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible,label:focus-within{outline:3px solid var(--acc);outline-offset:2px}
+svg.i{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;flex:none}
+.scroll{overflow-x:auto;scrollbar-width:none}.scroll::-webkit-scrollbar{display:none}
+.vh{position:absolute;width:1px;height:1px;opacity:0;overflow:hidden}
+.wrap{max-width:960px;margin:0 auto;padding:0 16px}
+header{background:var(--denim);color:#fff;padding:calc(14px + env(safe-area-inset-top)) 0 18px}
+.brand{display:flex;align-items:center;gap:10px}
+.brand svg{width:34px;height:34px;stroke-width:1.6}
+h1{font-size:32px;margin:0}
+.sub{opacity:.85;font-size:14px;margin:2px 0 0}
+.hs{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin-top:14px}
+.hs div{background:rgba(255,255,255,.12);border-radius:12px;padding:8px 10px}
+.hs b{display:block;font:600 20px Prompt,sans-serif;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.hs span{font-size:13px;opacity:.9}
+main{padding:14px 0 calc(130px + env(safe-area-inset-bottom))}
+.warn{background:var(--acc);color:#fff;padding:10px 14px;border-radius:12px;margin-bottom:12px;font-size:14px}
+.tools{display:flex;gap:8px}
+.search{flex:1;display:flex;align-items:center;gap:8px;background:var(--card);border:1px solid var(--line);border-radius:12px;padding:0 12px;color:var(--mute)}
+.search input{border:0;background:none;outline:0;flex:1;font:inherit;font-size:16px;color:var(--ink);min-height:46px}
+select,input,textarea{font:inherit;font-size:16px;color:var(--ink)}
+.tools select{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:0 10px;min-height:48px;max-width:42%}
+.chips{display:flex;gap:8px;margin:12px -16px;padding:2px 16px}
+.chip{flex:none;display:flex;align-items:center;gap:6px;background:var(--card);border:1px solid var(--line);border-radius:999px;padding:0 14px 0 10px;min-height:44px;font-size:15px}
+.chip small{color:var(--mute);font-size:13px}
+.chip[aria-pressed=true]{background:var(--denim);border-color:var(--denim);color:#fff}
+.chip[aria-pressed=true] small{color:#fff;opacity:.85}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:12px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:16px;overflow:hidden;text-align:start;padding:0;display:flex;flex-direction:column}
+.ph{aspect-ratio:1;background:var(--soft);display:grid;place-items:center;color:var(--tab);width:100%;overflow:hidden}
+.ph img{width:100%;height:100%;object-fit:cover;display:block}
+.ph svg{width:46px;height:46px;stroke-width:1.4}
+.cb{padding:9px 11px 11px}
+.cb h3{font-size:16px;margin:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.cb p{margin:2px 0 0;font-size:13px;color:var(--mute);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.pr{display:flex;justify-content:space-between;align-items:center;gap:6px;margin-top:6px}
+.pr b{font:600 17px Prompt,sans-serif}
+.badge{font-size:12px;background:var(--soft);color:var(--tab);border-radius:999px;padding:2px 8px;white-space:nowrap}
+.badge.zero{background:none;border:1px dashed var(--line);color:var(--mute)}
+.empty{text-align:center;padding:40px 16px;color:var(--mute);background:var(--card);border:1px dashed var(--line);border-radius:18px}
+.empty svg{width:64px;height:64px;color:var(--tab);stroke-width:1.3}
+.empty h3{color:var(--ink);font-size:20px;margin:8px 0 4px}
+.empty .btn{margin:14px 6px 0}
+.note{font-size:13px;color:var(--mute)}
+.samp{display:flex;justify-content:space-between;align-items:center;gap:10px;background:var(--soft);border-radius:12px;padding:8px 12px;margin-bottom:12px;font-size:14px}
+.link{background:none;border:0;color:var(--acc);font-weight:600;min-height:44px;padding:0 4px}
+nav.tabs{position:fixed;bottom:0;left:0;right:0;background:var(--card);border-top:1px solid var(--line);display:grid;grid-template-columns:repeat(4,minmax(0,1fr));padding-bottom:env(safe-area-inset-bottom);z-index:10}
+nav.tabs button{background:none;border:0;color:var(--mute);font-size:12px;min-height:60px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px}
+nav.tabs button[aria-current=page]{color:var(--tab);font-weight:600}
+nav.tabs button[aria-current=page] svg{stroke-width:2.3}
+.fab{position:fixed;right:16px;bottom:calc(76px + env(safe-area-inset-bottom));background:var(--acc);color:#fff;border:0;border-radius:30px;height:56px;padding:0 20px 0 16px;display:flex;align-items:center;gap:6px;font:600 16px Prompt,sans-serif;box-shadow:0 8px 20px rgba(0,0,0,.25);z-index:11}
+.fab[hidden]{display:none}
+.week{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:6px}
+.day{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:6px 2px 4px;display:flex;flex-direction:column;align-items:center;gap:2px}
+.day small{font-size:12px;color:var(--mute)}
+.day b{font:600 15px Prompt,sans-serif}
+.day .th{width:100%;aspect-ratio:1;border-radius:8px;background:var(--soft);display:grid;place-items:center;color:var(--tab);overflow:hidden}
+.day .th img{width:100%;height:100%;object-fit:cover}
+.day.today{border-color:var(--acc);border-width:2px}
+.oc{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:12px;margin-bottom:10px;width:100%;text-align:start;display:flex;gap:12px}
+.oc .big{width:84px;flex:none;aspect-ratio:3/4;border-radius:10px;overflow:hidden;background:var(--soft);display:grid;place-items:center;color:var(--tab)}
+.oc .big img{width:100%;height:100%;object-fit:cover}
+.oc h3{font-size:17px;margin:0}
+.oc p{margin:2px 0 6px;font-size:14px;color:var(--mute)}
+.mini{display:flex;flex-wrap:wrap;gap:6px}
+.mini span{display:flex;align-items:center;gap:5px;background:var(--soft);border-radius:8px;padding:3px 8px 3px 3px;font-size:13px;max-width:100%}
+.mini i{width:26px;height:26px;border-radius:6px;overflow:hidden;background:var(--card);display:grid;place-items:center;color:var(--tab);flex:none}
+.mini i img{width:100%;height:100%;object-fit:cover}
+.mini i svg{width:16px;height:16px}
+.mini em{font-style:normal;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.figs{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+@media(min-width:700px){.figs{grid-template-columns:repeat(4,minmax(0,1fr))}}
+.fig{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:12px}
+.fig span{display:flex;align-items:center;gap:6px;font-size:13px;color:var(--mute)}
+.fig span svg{width:18px;height:18px;color:var(--tab)}
+.fig b{display:block;font-size:26px;margin-top:4px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.panel{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:14px;margin-top:12px}
+.panel h2{margin:0 0 10px;font-size:18px}
+.bar{display:grid;grid-template-columns:5.6em minmax(0,1fr) auto;gap:8px;align-items:center;font-size:14px;margin:7px 0}
+.track{height:14px;background:var(--soft);border-radius:7px;overflow:hidden}
+.fill{height:100%;background:var(--denim);border-radius:7px}
+.fill.now{background:var(--acc)}
+.rk{display:flex;align-items:center;gap:10px;padding:7px 0;border-top:1px solid var(--line);width:100%;background:none;border-left:0;border-right:0;border-bottom:0;text-align:start}
+.rk:first-of-type{border-top:0}
+.rk i{width:44px;height:44px;border-radius:10px;overflow:hidden;background:var(--soft);display:grid;place-items:center;color:var(--tab);flex:none}
+.rk i img{width:100%;height:100%;object-fit:cover}
+.rk div{flex:1}
+.rk b{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-weight:500}
+.rk small{color:var(--mute);font-size:13px}
+.rk strong{font:600 15px Prompt,sans-serif;white-space:nowrap}
+.btn{min-height:48px;border-radius:12px;border:0;font-size:16px;padding:0 18px;display:inline-flex;align-items:center;justify-content:center;gap:6px}
+.pri{background:var(--denim);color:#fff}
+.sec{background:var(--soft);color:var(--tab)}
+.dan{background:none;color:var(--acc);border:1.5px solid var(--acc)}
+.bk p{margin:4px 0 12px;color:var(--mute);font-size:15px}
+.bk .btns{display:flex;flex-wrap:wrap;gap:8px}
+.ov{position:fixed;inset:0;background:rgba(8,12,20,.55);display:none;z-index:30;align-items:flex-end;justify-content:center}
+.ov.open{display:flex}
+.sheet{background:var(--card);width:100%;max-width:640px;max-height:94vh;overflow:auto;border-radius:22px 22px 0 0;padding:14px 16px calc(22px + env(safe-area-inset-bottom));overscroll-behavior:contain}
+.sh{display:flex;justify-content:space-between;align-items:center;position:sticky;top:-14px;background:var(--card);padding:6px 0;z-index:2}
+.sh h2{margin:0}
+.x{background:var(--soft);border:0;border-radius:50%;width:44px;height:44px;display:grid;place-items:center;color:var(--ink)}
+label.f,.lb{display:block;font-size:14px;color:var(--mute);margin:14px 0 5px}
+.sheet input:not([type=file]):not([type=radio]),.sheet select,.sheet textarea{width:100%;padding:10px 12px;border:1px solid var(--line);border-radius:12px;background:var(--bg);min-height:48px}
+.sheet textarea{min-height:72px;resize:vertical}
+.row2{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:10px}
+.pick{display:grid;place-items:center;aspect-ratio:16/10;border:2px dashed var(--line);border-radius:16px;color:var(--mute);overflow:hidden;cursor:pointer;margin-top:10px;text-align:center;position:relative;background:var(--bg)}
+.pick img{width:100%;height:100%;object-fit:contain;background:var(--soft)}
+.pick svg{width:40px;height:40px;stroke-width:1.4;margin:0 auto 4px;display:block;color:var(--tab)}
+.catpick{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px}
+.cp{display:flex;flex-direction:column;align-items:center;gap:2px;border:1px solid var(--line);border-radius:12px;padding:8px 2px;font-size:12px;text-align:center;cursor:pointer;position:relative}
+.cp input{position:absolute;opacity:0;inset:0;margin:0}
+.cp:has(input:checked){background:var(--denim);border-color:var(--denim);color:#fff}
+.pgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(92px,1fr));gap:8px;max-height:44vh;overflow:auto;padding:2px}
+.pt{position:relative;background:var(--bg);border:2px solid var(--line);border-radius:12px;overflow:hidden;padding:0;text-align:start}
+.pt .ph svg{width:30px;height:30px}
+.pt em{display:block;font-style:normal;font-size:12px;padding:4px 6px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.pt[aria-pressed=true]{border-color:var(--acc)}
+.pt .ck{position:absolute;top:5px;right:5px;width:26px;height:26px;border-radius:50%;background:var(--acc);color:#fff;display:none;place-items:center}
+.pt .ck svg{width:16px;height:16px;stroke-width:3}
+.pt[aria-pressed=true] .ck{display:grid}
+.meta{background:var(--soft);border-radius:12px;padding:10px 12px;margin:14px 0 0;font-size:14px}
+.acts{display:flex;gap:8px;margin-top:18px}
+.acts .pri{flex:1}
+.ai{background:var(--soft);border-radius:14px;padding:12px;margin-top:12px}
+.ai .btn{width:100%}
+.ai p{margin:8px 0 0;font-size:14px}
+.ai .res{background:var(--card);border-radius:10px;padding:10px;margin-top:10px;font-size:14px;white-space:pre-line}
+.tag{display:inline-block;font-size:12px;border-radius:999px;padding:2px 8px;background:var(--acc);color:#fff;margin-bottom:4px}
+.tag.ok{background:var(--denim)}
+.tg{display:inline-block;font-size:11px;border-radius:999px;padding:1px 6px;background:#2aabee;color:#fff;margin-left:4px;vertical-align:middle}
+.aib{background:var(--denim);color:#fff;border-radius:16px;padding:14px;display:flex;gap:12px;align-items:center;margin-bottom:6px}
+.aib svg{width:34px;height:34px;stroke-width:1.5}
+.aib div{flex:1}.aib b{font:600 18px Prompt,sans-serif;display:block}.aib span{font-size:14px;opacity:.9}
+.aib .btn{background:#fff;color:var(--denim)}
+.sug{border:1px solid var(--line);border-radius:14px;padding:12px;margin-top:10px;background:var(--bg)}
+.sug h3{margin:0 0 4px;font-size:17px}
+.sug p{margin:6px 0 10px;font-size:14px;color:var(--mute)}
+.mnav{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.mnav button{background:var(--soft);border:0;border-radius:12px;width:48px;height:48px;font-size:22px;color:var(--tab)}
+.mnav button:disabled{opacity:.35}
+.mnav div{text-align:center}.mnav b{display:block;font:600 30px Prompt,sans-serif}.mnav span{color:var(--mute);font-size:14px}
+.bar.sel span,.bar.sel b{color:var(--acc);font-weight:600}
+.bar.btnrow{background:none;border:0;width:100%;padding:0;text-align:start;min-height:30px}
+.chk{display:flex;gap:10px;align-items:center;margin-top:14px;min-height:44px;font-size:15px}.chk input{width:22px;height:22px;accent-color:var(--denim)}
+.bic{display:flex;align-items:center;gap:6px}.bic svg{width:18px;height:18px;color:var(--tab)}
+.toast{position:fixed;left:50%;bottom:calc(140px + env(safe-area-inset-bottom));transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:10px 16px;border-radius:12px;font-size:15px;z-index:40;opacity:0;pointer-events:none;transition:opacity .2s;max-width:90vw;text-align:center}
+.toast.on{opacity:1}
+@media(prefers-reduced-motion:reduce){.toast{transition:none}}
+</style>
+</head>
+<body>
+<header><div class="wrap">
+<div class="brand"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 7.5a2.2 2.2 0 1 1 2.2-2.2c0 1.1-2.2 1.6-2.2 3L3.2 15c-1 .8-.5 2.2.7 2.2h16.2c1.2 0 1.7-1.4.7-2.2L12 8.3"/></svg><div><h1>ตู้เสื้อผ้า</h1><p class="sub" id="sub">ส่งรูปเสื้อเข้าบอต Telegram ก็บันทึกลงตู้ได้เลย</p></div></div>
+<div class="hs" id="hs"></div>
+</div></header>
+<main class="wrap">
+<div id="warn"></div>
+<section id="v-closet">
+<div id="samp"></div>
+<div class="tools">
+<label class="search"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M11 4a7 7 0 1 0 0 14 7 7 0 0 0 0-14zM20 20l-4-4"/></svg><input id="q" type="search" placeholder="ค้นหาชื่อ แบรนด์ ร้าน สี" aria-label="ค้นหา"></label>
+<select id="sort" aria-label="เรียงตาม"><option value="new">ซื้อล่าสุด</option><option value="hi">ราคาสูงสุด</option><option value="lo">ราคาต่ำสุด</option><option value="most">ใส่บ่อย</option><option value="least">ใส่น้อย</option></select>
+</div>
+<div class="scroll chips" id="chips"></div>
+<div id="grid"></div>
+</section>
+<section id="v-outfits" hidden>
+<div class="aib" id="aiban" hidden><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l1.8 5.2L19 10l-5.2 1.8L12 17l-1.8-5.2L5 10l5.2-1.8zM18.5 15.5l.8 2.2 2.2.8-2.2.8-.8 2.2-.8-2.2-2.2-.8 2.2-.8z"/></svg><div><b>ให้ AI จัดชุด</b><span>เลือกจากเสื้อผ้าในตู้ของคุณ ตามโอกาสและอากาศ</span></div><button class="btn" data-act="ai-style">จัดชุดให้</button></div>
+<h2 style="margin-top:4px">7 วันล่าสุด</h2>
+<div class="week" id="week"></div>
+<h2>ชุดที่บันทึกไว้</h2>
+<div id="olist"></div>
+</section>
+<section id="v-stats" hidden><div id="stats"></div></section>
+<section id="v-backup" hidden class="bk">
+<div class="panel"><h2>ข้อมูลอยู่บนคลาวด์</h2><p>เสื้อผ้า ชุด และรูปเก็บในฐานข้อมูล Cloudflare ของคุณ เปิดจากเครื่องไหนก็เห็นเหมือนกัน ของที่ส่งเข้าบอต Telegram จะขึ้นที่นี่ด้วย</p><p id="usage" class="note"></p></div>
+<div class="panel"><h2>ย้ายข้อมูลจากแอปเดิม</h2><p>ถ้าเคยบันทึกไว้ในแอปตู้เสื้อผ้าแบบเก็บในเครื่อง ให้กด "ดาวน์โหลดไฟล์สำรอง" ในแอปเดิม แล้วเลือกไฟล์นั้นที่นี่ รูปจะถูกอัปโหลดขึ้นคลาวด์ด้วย</p><div class="btns"><label class="btn pri" id="imlb"><input type="file" id="im" accept=".json,application/json" class="vh"></label></div></div>
+<div class="panel"><h2>สำรองข้อมูล</h2><p>ได้ไฟล์ .json รายการเสื้อผ้าและชุดทั้งหมด (รูปยังอยู่บนคลาวด์)</p><div class="btns"><button class="btn sec" id="dl"></button><button class="btn sec" id="cp"></button></div></div>
+<div class="panel"><h2>ข้อมูลตัวอย่าง</h2><p>ลองใส่เสื้อผ้าและชุดตัวอย่างเพื่อดูว่าแอปทำงานอย่างไร ลบออกได้ทีหลัง</p><div class="btns" id="sampbtns"></div></div>
+<div class="panel"><h2>ล้างข้อมูลทั้งหมด</h2><p>ลบเสื้อผ้า ชุด และรูปทั้งหมดบนคลาวด์ ย้อนกลับไม่ได้</p><div class="btns"><button class="btn dan" id="wipe"></button></div></div>
+</section>
+</main>
+<button class="fab" id="fab"></button>
+<nav class="tabs" id="tabs"></nav>
+<div class="ov" id="ov"><div class="sheet" id="sheet" role="dialog" aria-modal="true"></div></div>
+<div class="toast" id="toast" role="status"></div>
+<script>
+{
+const IC={
+top:'M8.5 3.5L3 6.5l2 4.2 2.6-1V20.5h8.8V9.7l2.6 1 2-4.2-5.5-3c-.8 1.6-2 2.5-3.5 2.5s-2.7-.9-3.5-2.5z',
+bottom:'M6.5 3.5h11l1 17h-4.3L12 10l-2.2 10.5H5.5zM6.5 7h11',
+dress:'M9.5 3h5l-1.2 4.5L19 21H5l5.7-13.5zM9.8 7.5h4.4',
+outer:'M8.5 3.5L3.5 7v13.5h6.2V10l2.3 3 2.3-3v10.5h6.2V7l-5-3.5L12 7.5zM12 13v7.5',
+shoes:'M2.5 17.5v-6l4.5-1 3 3.2 4.5 1.3 6.5 2v2.5zM2.5 15.5h19',
+bag:'M5 8.5h14l-1.2 12H6.2zM9 8.5V6.8a3 3 0 0 1 6 0v1.7',
+acc:'M12 9.5a5.5 5.5 0 1 0 0 11 5.5 5.5 0 0 0 0-11zM9.5 3.5h5l-1.2 6h-2.6z',
+other:'M3.5 12.2V3.5h8.7l9 9-8.7 8.7zM7.8 7.8h.01',
+closet:'M12 7.5a2.2 2.2 0 1 1 2.2-2.2c0 1.1-2.2 1.6-2.2 3L3.2 15c-1 .8-.5 2.2.7 2.2h16.2c1.2 0 1.7-1.4.7-2.2L12 8.3',
+cal:'M4 5.5h16v15H4zM4 10h16M8 3v4M16 3v4M8 14h3v3H8z',
+chart:'M5 20V11M11 20V5M17 20v-6M3 20.5h18',
+save:'M12 3.5v11M7.5 10l4.5 4.5 4.5-4.5M4.5 19.5h15',
+plus:'M12 5v14M5 12h14',
+cam:'M4 8h3l2-3h6l2 3h3v11.5H4zM12 17a3.8 3.8 0 1 0 0-7.6 3.8 3.8 0 0 0 0 7.6z',
+trash:'M4 7h16M9.5 7V4.5h5V7M6 7l1 13h10l1-13',
+x:'M6 6l12 12M18 6L6 18',
+check:'M5 12.5l4.5 4.5L19 7',
+coin:'M12 3.5a8.5 8.5 0 1 0 0 17 8.5 8.5 0 0 0 0-17zM9.5 8h3.7a1.9 1.9 0 0 1 0 3.8H9.5h4.2a2 2 0 0 1 0 4H9.5zM11 6.5V8M11 15.8v1.7',
+repeat:'M4 11V9a3 3 0 0 1 3-3h12l-3-3M20 13v2a3 3 0 0 1-3 3H5l3 3',
+copy:'M8 8h11v12H8zM5 16V4h11',
+spark:'M12 3l1.8 5.2L19 10l-5.2 1.8L12 17l-1.8-5.2L5 10l5.2-1.8zM18.5 15.5l.8 2.2 2.2.8-2.2.8-.8 2.2-.8-2.2-2.2-.8 2.2-.8z',
+lock:'M6 11h12v9.5H6zM8.5 11V8a3.5 3.5 0 0 1 7 0v3'};
+const ic=(n,c='i')=>`<svg class="${c}" viewBox="0 0 24 24" aria-hidden="true"><path d="${IC[n]}"/></svg>`;
+const CATS=[['top','เสื้อ'],['bottom','กางเกง/กระโปรง'],['dress','ชุดเดรส'],['outer','แจ็กเก็ต'],['shoes','รองเท้า'],['bag','กระเป๋า'],['acc','เครื่องประดับ'],['other','อื่น ๆ']];
+const $=s=>document.querySelector(s);
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const pad=n=>String(n).padStart(2,'0');
+const ymd=d=>`${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())}`;
+const today=()=>ymd(new Date());
+const pd=s=>new Date(s+'T00:00:00');
+const baht=n=>'฿'+Math.round(n||0).toLocaleString('th-TH');
+const fdate=s=>s?pd(s).toLocaleDateString('th-TH',{day:'numeric',month:'short',year:'2-digit'}):'';
+const fday=s=>pd(s).toLocaleDateString('th-TH',{weekday:'long',day:'numeric',month:'short'});
+const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,8);
+const catName=id=>(CATS.find(c=>c[0]===id)||CATS[7])[1];
+const okImg=s=>typeof s==='string'&&(/^data:image\/(jpeg|png|webp|gif);base64,/.test(s)||/^\/p\/[0-9a-f]{32}$/.test(s))?s:'';
+const thumb=(it,n)=>it&&it.photo?`<img src="${esc(it.photo)}" alt="" loading="lazy">`:ic(it?it.cat:n||'other');
+
+const S={items:[],outfits:[],view:'closet',cat:'all',q:'',sort:'new',used:false};
+let KEY='',aiDraft={},stM=null,lastSug=[];
+const KEY_LS='wd-cloud-key';
+
+
+function lockOut(){
+document.querySelectorAll('main section').forEach(s=>s.hidden=true);$('#tabs').innerHTML='';$('#fab').hidden=true;$('#hs').innerHTML='';
+$('#warn').innerHTML=`<div class="empty">${ic('lock')}<h3>เปิดจากลิงก์ในบอต Telegram</h3><p>พิมพ์ <b>/web</b> ในแชตบอตตู้เสื้อผ้าของคุณ แล้วแตะลิงก์ที่บอตส่งให้ หน้านี้จะจำไว้ในเครื่องนี้</p></div>`;
+}
+async function api(path,opt={}){
+const r=await fetch('/api/'+path,{...opt,headers:{'x-key':KEY,'content-type':'application/json'}});
+if(r.status===401){localStorage.removeItem(KEY_LS);KEY='';lockOut();throw{code:'unauth'}}
+const d=await r.json().catch(()=>({}));
+if(!r.ok)throw{code:d.error||'http',status:r.status};
+return d}
+async function put(st,v){try{const r=await api(st+'/'+encodeURIComponent(v.id),{method:'PUT',body:JSON.stringify(v)});if(r&&typeof r.photo==='string')v.photo=r.photo;return true}catch(e){if(e.code!=='unauth')toast('บันทึกขึ้นคลาวด์ไม่สำเร็จ ลองใหม่อีกครั้ง');return false}}
+async function del(st,id){try{await api(st+'/'+encodeURIComponent(id),{method:'DELETE'})}catch(e){if(e.code!=='unauth')toast('ลบบนคลาวด์ไม่สำเร็จ ลองใหม่อีกครั้ง')}}
+async function loadAll(){const d=await api('all');S.items=Array.isArray(d.items)?d.items:[];S.outfits=Array.isArray(d.outfits)?d.outfits:[]}
+const SMP={json:async(prompt,o={})=>{const d=await api('ai',{method:'POST',body:JSON.stringify({prompt,image:o.image||''})});return d.result}};
+const IMG=true;
+const DL={save:async({filename,data})=>{const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([data],{type:'application/json'}));a.download=filename;document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},1500)}};
+
+function wearMap(){const m={},last={};for(const o of S.outfits)for(const id of o.items){m[id]=(m[id]||0)+1;if(!last[id]||o.date>last[id])last[id]=o.date}return{m,last}}
+const byId=id=>S.items.find(i=>i.id===id);
+
+let tt;function toast(t){const e=$('#toast');e.textContent=t;e.classList.add('on');clearTimeout(tt);tt=setTimeout(()=>e.classList.remove('on'),2400)}
+
+function arm(btn,label,fn){if(btn.dataset.armed){fn();return}btn.dataset.armed=1;const old=btn.innerHTML;btn.innerHTML=label;setTimeout(()=>{if(btn.isConnected){delete btn.dataset.armed;btn.innerHTML=old}},3500)}
+
+
+function renderHead(){
+const mk=today().slice(0,7);
+const total=S.items.reduce((a,i)=>a+(i.price||0),0);
+const month=S.items.filter(i=>(i.date||'').startsWith(mk)).reduce((a,i)=>a+(i.price||0),0);
+$('#hs').innerHTML=[[S.items.length.toLocaleString('th-TH'),'ชิ้นในตู้'],[baht(total),'มูลค่ารวม'],[baht(month),'ซื้อเดือนนี้']].map(x=>`<div><b>${x[0]}</b><span>${x[1]}</span></div>`).join('');
+}
+
+
+function renderCloset(){
+const {m,last}=wearMap();
+const hasSample=S.items.some(i=>i.sample);
+$('#samp').innerHTML=hasSample?`<div class="samp"><span>ตอนนี้มีข้อมูลตัวอย่างอยู่ในตู้</span><button class="link" data-act="rm-sample">ลบตัวอย่าง</button></div>`:'';
+const count=c=>S.items.filter(i=>i.cat===c).length;
+$('#chips').innerHTML=`<button class="chip" data-cat="all" aria-pressed="${S.cat==='all'}">${ic('closet')}ทั้งหมด <small>${S.items.length}</small></button>`+CATS.filter(c=>count(c[0])||S.cat===c[0]).map(c=>`<button class="chip" data-cat="${c[0]}" aria-pressed="${S.cat===c[0]}">${ic(c[0])}${c[1]} <small>${count(c[0])}</small></button>`).join('')+(S.items.some(i=>i.hand==='used')||S.used?`<button class="chip" data-act="used" aria-pressed="${S.used}">${ic('repeat')}มือสอง <small>${S.items.filter(i=>i.hand==='used').length}</small></button>`:'');
+const q=S.q.trim().toLowerCase();
+let list=S.items.filter(i=>(S.cat==='all'||i.cat===S.cat)&&(!S.used||i.hand==='used')&&(!q||[i.name,i.brand,i.model,i.store,i.color,i.material,i.style,i.note].join(' ').toLowerCase().includes(q)));
+const so={new:(a,b)=>(b.date||'').localeCompare(a.date||'')||b.created-a.created,hi:(a,b)=>b.price-a.price,lo:(a,b)=>a.price-b.price,most:(a,b)=>(m[b.id]||0)-(m[a.id]||0),least:(a,b)=>(m[a.id]||0)-(m[b.id]||0)};
+list.sort(so[S.sort]);
+const g=$('#grid');
+if(!S.items.length){g.className='';g.innerHTML=`<div class="empty">${ic('closet')}<h3>ตู้ยังว่างอยู่</h3><p>ส่งรูปเสื้อเข้าบอต Telegram หรือเพิ่มจากหน้านี้ พร้อมรูปและราคา</p><button class="btn pri" data-act="add-item">${ic('plus')}เพิ่มชิ้นแรก</button><button class="btn sec" data-view-go="backup">ย้ายข้อมูลจากแอปเดิม</button></div>`;return}
+if(!list.length){g.className='';g.innerHTML=`<div class="empty"><h3>ไม่พบเสื้อผ้าที่ตรงกัน</h3><p>ลองเปลี่ยนคำค้นหรือหมวด</p></div>`;return}
+g.className='grid';
+g.innerHTML=list.map(i=>{const w=m[i.id]||0;const sub=[i.hand==='used'?`มือสอง ${i.cond||10}/10`:'',i.brand,i.color].filter(Boolean).join(' · ')||catName(i.cat);return `<button class="card" data-item="${esc(i.id)}"><div class="ph">${thumb(i)}</div><div class="cb"><h3>${esc(i.name)}</h3><p>${esc(sub)}</p><div class="pr"><b>${baht(i.price)}</b><span class="badge${w?'':' zero'}">${w?`ใส่ ${w} ครั้ง`:'ยังไม่ใส่'}</span></div></div></button>`}).join('');
+}
+
+
+function renderOutfits(){
+$('#aiban').hidden=!S.items.length;
+const days=[];for(let k=6;k>=0;k--){const d=new Date();d.setDate(d.getDate()-k);days.push(ymd(d))}
+const t=today();
+$('#week').innerHTML=days.map(d=>{const o=S.outfits.find(x=>x.date===d);const it=o&&!o.photo?byId(o.items[0]):null;const img=o?(o.photo?`<img src="${esc(o.photo)}" alt="">`:thumb(it,'top')):ic('plus');const dd=pd(d);return `<button class="day${d===t?' today':''}" data-day="${d}" aria-label="${esc(fday(d))}${o?' บันทึกแล้ว':''}"><small>${dd.toLocaleDateString('th-TH',{weekday:'short'})}</small><b>${dd.getDate()}</b><span class="th">${img}</span></button>`}).join('');
+const list=[...S.outfits].sort((a,b)=>b.date.localeCompare(a.date)||b.created-a.created);
+if(!list.length){$('#olist').innerHTML=`<div class="empty">${ic('cal')}<h3>ยังไม่มีชุดที่บันทึก</h3><p>เลือกชิ้นจากตู้ที่ใส่วันนี้ ใส่รูปชุดได้ด้วย</p><button class="btn pri" data-act="add-outfit">${ic('plus')}บันทึกชุดวันนี้</button></div>`;return}
+$('#olist').innerHTML=list.map(o=>{const its=o.items.map(byId).filter(Boolean);const val=its.reduce((a,i)=>a+(i.price||0),0);const big=o.photo?`<img src="${esc(o.photo)}" alt="">`:(its[0]?thumb(its[0]):ic('closet'));return `<button class="oc" data-outfit="${esc(o.id)}"><span class="big">${big}</span><span style="flex:1;min-width:0"><h3>${esc(fday(o.date))}</h3><p>${o.note?esc(o.note)+' · ':''}${its.length} ชิ้น · มูลค่า ${baht(val)}</p><span class="mini">${its.map(i=>`<span><i>${thumb(i)}</i><em>${esc(i.name)}</em></span>`).join('')}</span></span></button>`}).join('');
+}
+
+
+function renderStats(){
+const el=$('#stats');
+if(!S.items.length){el.innerHTML=`<div class="empty">${ic('chart')}<h3>ยังไม่มีข้อมูลให้สรุป</h3><p>เมื่อเพิ่มเสื้อผ้าพร้อมราคาและวันที่ซื้อ หน้านี้จะสรุปค่าใช้จ่ายรายเดือนให้</p></div>`;return}
+const {m,last}=wearMap();
+const mk=today().slice(0,7),yk=mk.slice(0,4);
+if(!stM)stM=mk;
+const sum=a=>a.reduce((s,i)=>s+(i.price||0),0);
+const inM=k=>S.items.filter(i=>(i.date||'').startsWith(k));
+const addM=(k,d)=>{const x=pd(k+'-01');x.setMonth(x.getMonth()+d);return ymd(x).slice(0,7)};
+const mLabel=(k,o)=>pd(k+'-01').toLocaleDateString('th-TH',o||{month:'long',year:'numeric'});
+const minM=S.items.reduce((a,i)=>i.date&&i.date.slice(0,7)<a?i.date.slice(0,7):a,mk);
+const cur=inM(stM),curSum=sum(cur),prevSum=sum(inM(addM(stM,-1)));
+const diff=curSum-prevSum;
+const cats=CATS.map(c=>{const a=cur.filter(i=>i.cat===c[0]);return[c,sum(a),a.length]}).filter(x=>x[2]).sort((a,b)=>b[1]-a[1]);
+const cmax=Math.max(1,...cats.map(x=>x[1]));
+const months=[];for(let k=11;k>=0;k--){const key=addM(mk,-k);months.push([key,sum(inM(key))])}
+const mmax=Math.max(1,...months.map(x=>x[1]));
+const total=sum(S.items),year=sum(S.items.filter(i=>(i.date||'').startsWith(yk)));
+const dates=new Set(S.outfits.map(o=>o.date)).size;
+const worn=S.items.filter(i=>m[i.id]);
+const most=[...worn].sort((a,b)=>m[b.id]-m[a.id]).slice(0,5);
+const value=[...worn].filter(i=>i.price>0).sort((a,b)=>a.price/m[a.id]-b.price/m[b.id]).slice(0,5);
+const never=S.items.filter(i=>!m[i.id]).sort((a,b)=>b.price-a.price);
+const row=(i,right,sub)=>`<button class="rk" data-item="${esc(i.id)}"><i>${thumb(i)}</i><div><b>${esc(i.name)}</b><small>${sub}</small></div><strong>${right}</strong></button>`;
+el.innerHTML=`<div class="panel" style="margin-top:0"><div class="mnav"><button data-act="m-prev" aria-label="เดือนก่อน" ${stM<=minM?'disabled':''}>‹</button><div><span>ค่าเสื้อผ้า ${mLabel(stM)}</span><b>${baht(curSum)}</b><span>${cur.length} ชิ้น · ${diff===0?'เท่ากับเดือนก่อน':(diff>0?'มากกว่า':'น้อยกว่า')+'เดือนก่อน '+(diff?baht(Math.abs(diff)):'')}</span></div><button data-act="m-next" aria-label="เดือนถัดไป" ${stM>=mk?'disabled':''}>›</button></div>
+${cats.length?`<h2 style="margin-top:16px">แยกตามหมวด</h2>${cats.map(x=>`<div class="bar"><span class="bic">${ic(x[0][0])}${x[0][1]}</span><div class="track"><div class="fill" style="width:${x[1]/cmax*100}%"></div></div><b>${baht(x[1])}</b></div>`).join('')}<h2 style="margin-top:16px">ที่ซื้อเดือนนี้</h2>${[...cur].sort((a,b)=>b.price-a.price).map(i=>row(i,baht(i.price),`${catName(i.cat)} · ${fdate(i.date)}${i.store?' · '+esc(i.store):''}`)).join('')}`:'<p class="note" style="text-align:center">เดือนนี้ไม่ได้ซื้อเสื้อผ้า</p>'}</div>
+<div class="panel"><h2>ค่าเสื้อผ้า 12 เดือนล่าสุด</h2>${months.map(x=>`<button class="bar btnrow${x[0]===stM?' sel':''}" data-m="${x[0]}"><span>${mLabel(x[0],{month:'short',year:'2-digit'})}</span><span class="track"><span class="fill${x[0]===stM?' now':''}" style="display:block;width:${x[1]/mmax*100}%"></span></span><b>${baht(x[1])}</b></button>`).join('')}<p class="note">เฉลี่ยเดือนละ ${baht(sum(months.map(x=>({price:x[1]})))/12)} · แตะแท่งเพื่อดูรายละเอียดเดือนนั้น</p></div>
+<div class="figs" style="margin-top:12px">
+<div class="fig"><span>${ic('closet')}มูลค่าทั้งตู้</span><b>${baht(total)}</b></div>
+<div class="fig"><span>${ic('coin')}ซื้อปีนี้</span><b>${baht(year)}</b></div>
+<div class="fig"><span>${ic('cal')}บันทึกชุดแล้ว</span><b>${dates} วัน</b></div>
+<div class="fig"><span>${ic('repeat')}ยังไม่เคยใส่</span><b>${never.length} ชิ้น</b></div>
+</div>
+<div class="panel"><h2>ใส่บ่อยที่สุด</h2>${most.length?most.map(i=>row(i,`${m[i.id]} ครั้ง`,`ใส่ล่าสุด ${fdate(last[i.id])}`)).join(''):'<p class="note">บันทึกชุดประจำวันแล้วรายการจะขึ้นที่นี่</p>'}</div>
+<div class="panel"><h2>คุ้มที่สุด (ราคาต่อการใส่หนึ่งครั้ง)</h2>${value.length?value.map(i=>row(i,baht(i.price/m[i.id]),`ราคา ${baht(i.price)} · ใส่ ${m[i.id]} ครั้ง`)).join(''):'<p class="note">ยังไม่มีชิ้นที่ใส่แล้วและมีราคา</p>'}</div>
+${never.length?`<div class="panel"><h2>ยังไม่เคยใส่</h2>${never.slice(0,8).map(i=>row(i,baht(i.price),`ซื้อ ${fdate(i.date)||'-'}`)).join('')}${never.length>8?`<p class="note">และอีก ${never.length-8} ชิ้น</p>`:''}</div>`:''}`;
+}
+
+
+const OCC=[['ทำงาน','closet'],['ประชุมลูกค้า','top'],['สบาย ๆ','shoes'],['ออกงาน','acc'],['เที่ยว','bag'],['ออกกำลังกาย','repeat']];
+const WEA=[['ร้อน','top'],['ฝนตก','outer'],['อยู่ในห้องแอร์','outer']];
+const aiErr=e=>({rate_limited:'วันนี้ใช้ AI ครบโควตาฟรีแล้ว ลองใหม่พรุ่งนี้',invalid_json:'AI ตอบกลับมาไม่ครบ ลองกดอีกครั้ง',unauth:'ต้องเปิดหน้านี้จากลิงก์ในบอตใหม่'})[e&&e.code]||'AI ใช้งานไม่ได้ตอนนี้ ลองใหม่อีกครั้ง';
+const S2=v=>v==null||v==='null'?'':String(v).trim();
+async function aiIdentify(btn){
+const f=$('#fi');const F=n=>f.elements.namedItem(n);
+const name=F('name').value.trim(),brand=F('brand').value.trim(),model=F('model').value.trim();
+if(!curPhoto&&!brand&&!model&&!name){toast('ใส่รูป หรือกรอกยี่ห้อ/รุ่นก่อน');return}
+const useImg=!!(curPhoto&&IMG);
+const old=btn.innerHTML;btn.disabled=true;btn.innerHTML='AI กำลังดู...';$('#aires').innerHTML='';
+const prompt=`คุณเป็นผู้ช่วยจัดตู้เสื้อผ้า ${useImg?'ดูรูปเสื้อผ้าที่แนบมา 1 รูป':'ไม่มีรูป ใช้เฉพาะข้อมูลที่ผู้ใช้กรอก'}
+ข้อมูลที่ผู้ใช้กรอกไว้: ชื่อ "${name}" ยี่ห้อ "${brand}" รุ่น "${model}"
+งาน: ระบุว่าเป็นเสื้อผ้าชิ้นอะไร ยี่ห้อและรุ่นเท่าที่ดูได้จากโลโก้ ป้าย หรือดีไซน์ที่เห็นชัด ถ้าผู้ใช้กรอกยี่ห้อหรือรุ่นมาแล้ว ให้ใช้ความรู้ที่มีเกี่ยวกับรุ่นนั้นบรรยายลักษณะ และบอกถ้าสิ่งที่เห็นในรูปไม่ตรงกับที่กรอก อย่าแต่งข้อมูล ถ้าไม่แน่ใจให้ใส่ null
+ตอบเป็น JSON อย่างเดียว เป็นภาษาไทย (ชื่อยี่ห้อและรุ่นเขียนตามต้นฉบับ) รูปแบบ:
+{"name":"ชื่อสั้น ๆ เช่น แจ็กเก็ตยีนส์ทรง Type 1","cat":"top|bottom|dress|outer|shoes|bag|acc|other","brand":"หรือ null","model":"หรือ null","color":"สี","material":"เนื้อผ้า หรือ null","style":"สไตล์ เช่น คลาสสิก ลำลอง workwear","details":"2-3 ประโยค บรรยายทรง การตัดเย็บ จุดเด่น และแมทช์กับอะไรได้ดี","confidence":"สูง|กลาง|ต่ำ","mismatch":"ข้อสังเกตถ้าที่กรอกไม่ตรงกับรูป หรือ null"}`;
+try{
+const r=await SMP.json(prompt,useImg?{image:curPhoto}:{});
+if(!r||typeof r!=='object')throw{code:'invalid_json'};
+const fill=(n,v,max)=>{v=S2(v);if(v&&!F(n).value.trim())F(n).value=v.slice(0,max||60)};
+fill('name',r.name,80);fill('brand',r.brand);fill('model',r.model,80);fill('color',r.color,40);fill('material',r.material);fill('style',r.style);
+if(!name&&CATS.some(c=>c[0]===r.cat))F('cat').value=r.cat;
+const bm=[S2(r.brand),S2(r.model)].filter(Boolean).join(' ');
+aiDraft.ai=[S2(r.details),bm?`ยี่ห้อ/รุ่นที่ AI คิดว่าเป็น: ${bm} (ความมั่นใจ${S2(r.confidence)||'-'})`:'AI ระบุยี่ห้อ/รุ่นจากรูปไม่ได้',S2(r.mismatch)?'ข้อสังเกต: '+S2(r.mismatch):''].filter(Boolean).join('\n').slice(0,1200);
+$('#aires').innerHTML=`<div class="res"><span class="tag">AI คาดเดา ยังไม่ได้ยืนยันกับเว็บ</span><br>${esc(aiDraft.ai)}</div><p class="note">เติมเฉพาะช่องที่ยังว่าง ตรวจและแก้ได้ก่อนกดบันทึก</p>`;
+}catch(e){$('#aires').innerHTML=`<p class="note">${esc(aiErr(e))}</p>`}
+if(btn.isConnected){btn.disabled=false;btn.innerHTML=old}
+}
+function aiStyleForm(){
+let pref={};try{pref=JSON.parse(localStorage.getItem('wd-style')||'{}')}catch(e){}
+const radios=(nm,arr,def)=>`<div class="catpick" style="grid-template-columns:repeat(3,minmax(0,1fr))">${arr.map((o,n)=>`<label class="cp"><input type="radio" name="${nm}" value="${o[0]}" ${(def?def===o[0]:n===0)?'checked':''}>${ic(o[1])}<span>${o[0]}</span></label>`).join('')}</div>`;
+openSheet('ให้ AI จัดชุด',`<form id="fs">
+<span class="lb">วันนี้จะไป</span>${radios('occ',OCC,pref.occ)}
+<span class="lb">อากาศ</span>${radios('wea',WEA,pref.wea)}
+<label class="f" for="s-y">สไตล์ที่ชอบ (ไม่ใส่ก็ได้)</label><input id="s-y" name="style" maxlength="80" value="${esc(pref.style||'')}" placeholder="เช่น คลาสสิก, workwear, เรียบ ๆ">
+<label class="chk"><input type="checkbox" name="fresh" ${pref.fresh===false?'':'checked'}> เลี่ยงชิ้นที่ใส่ไปใน 3 วันที่ผ่านมา</label>
+<div class="acts"><button class="btn pri" type="submit" id="sgo">${ic('spark')}จัดชุดให้ 3 แบบ</button></div>
+<div id="sres"></div></form>`);
+$('#fs').onsubmit=async ev=>{ev.preventDefault();
+const f=new FormData(ev.target);const occ=S2(f.get('occ')),wea=S2(f.get('wea')),style=S2(f.get('style')),fresh=!!f.get('fresh');
+try{localStorage.setItem('wd-style',JSON.stringify({occ,wea,style,fresh}))}catch(e){}
+const {m,last}=wearMap();const d3=new Date();d3.setDate(d3.getDate()-3);const lim=ymd(d3);
+const recent=new Set(S.outfits.filter(o=>o.date>=lim).flatMap(o=>o.items));
+const lines=S.items.map(i=>[i.id,catName(i.cat),i.name,i.brand&&'ยี่ห้อ '+i.brand,i.model&&'รุ่น '+i.model,i.color&&'สี '+i.color,i.material&&'ผ้า '+i.material,i.style&&'สไตล์ '+i.style,i.hand==='used'&&`มือสอง สภาพ ${i.cond||10}/10`,`ใส่แล้ว ${m[i.id]||0} ครั้ง`,fresh&&recent.has(i.id)?'เพิ่งใส่ ควรเลี่ยง':''].filter(Boolean).join(' | ')).join('\n').slice(0,60000);
+const prompt=`คุณเป็นสไตลิสต์ส่วนตัว จัดชุด 3 แบบให้ผู้ใช้ โดยใช้เฉพาะเสื้อผ้าในตู้ด้านล่างเท่านั้น อ้างอิงด้วย id ตามรายการ
+โอกาส: ${occ}
+อากาศ: ${wea}
+สไตล์ที่ผู้ใช้ชอบ: ${style||'ไม่ได้ระบุ'}
+หลักการ: แต่ละชุดมีเสื้อกับท่อนล่าง หรือชุดเดรส และรองเท้าถ้ามีในตู้ เพิ่มแจ็กเก็ต กระเป๋า หรือเครื่องประดับเมื่อเหมาะ สีต้องเข้ากัน เหมาะกับโอกาสและอากาศ ทั้ง 3 ชุดควรต่างกัน ${fresh?'เลี่ยงชิ้นที่มีหมายเหตุว่าเพิ่งใส่ ถ้าเลี่ยงได้':''}
+ตู้เสื้อผ้า (id | หมวด | ชื่อ | รายละเอียด):
+${lines}
+ตอบเป็น JSON อย่างเดียว ภาษาไทย รูปแบบ:
+{"outfits":[{"title":"ชื่อชุดสั้น ๆ","items":["id","id"],"why":"เหตุผล 1-2 ประโยค เรื่องสี ทรง และความเหมาะกับโอกาส"}]}
+ถ้าเสื้อผ้าในตู้ไม่พอจัดชุดที่ดี ให้จัดเท่าที่ได้ และบอกใน why ว่าควรมีอะไรเพิ่ม`;
+const b=$('#sgo');b.disabled=true;$('#sres').innerHTML='<p class="note" style="text-align:center;margin-top:14px">AI กำลังจัดชุด อาจใช้เวลาสักครู่...</p>';
+try{let r=await SMP.json(prompt);if(r&&!Array.isArray(r))r=r.outfits;
+lastSug=(Array.isArray(r)?r:[]).slice(0,3).map(x=>({title:S2(x&&x.title).slice(0,60)||'ชุดแนะนำ',why:S2(x&&x.why).slice(0,400),items:(Array.isArray(x&&x.items)?x.items:[]).map(String).filter(byId)})).filter(x=>x.items.length);
+if(!lastSug.length)throw{code:'invalid_json'};
+$('#sres').innerHTML=`<h2 style="margin-top:18px">ชุดที่ AI แนะนำ</h2>`+lastSug.map((x,n)=>`<div class="sug"><h3>${esc(x.title)}</h3><span class="mini">${x.items.map(id=>{const i=byId(id);return `<span><i>${thumb(i)}</i><em>${esc(i.name)}</em></span>`}).join('')}</span><p>${esc(x.why)}</p><button type="button" class="btn sec" data-act="use-sug" data-n="${n}">${ic('check')}ใส่ชุดนี้วันนี้</button></div>`).join('')+'<p class="note">กด "จัดชุดให้" อีกครั้งเพื่อขอแบบอื่น</p>';
+}catch(e){$('#sres').innerHTML=`<p class="note" style="margin-top:14px">${esc(aiErr(e))}</p>`}
+if(b.isConnected)b.disabled=false;
+};
+}
+
+
+function renderBackup(){
+$('#dl').innerHTML=`${ic('save')}ดาวน์โหลดไฟล์สำรอง`;
+$('#cp').innerHTML=`${ic('copy')}คัดลอกข้อมูล`;
+$('#imlb').lastChild.nodeType===3||$('#imlb').insertAdjacentHTML('beforeend',`${ic('repeat')}เลือกไฟล์สำรองจากแอปเดิม`);
+$('#wipe').innerHTML=`${ic('trash')}ล้างทั้งหมด`;
+const hs=S.items.some(i=>i.sample)||S.outfits.some(o=>o.sample);
+$('#sampbtns').innerHTML=hs?`<button class="btn dan" data-act="rm-sample">${ic('trash')}ลบข้อมูลตัวอย่าง</button>`:`<button class="btn sec" data-act="sample">${ic('plus')}ใส่ข้อมูลตัวอย่าง</button>`;
+const tgN=S.items.filter(i=>i.via==='telegram').length;
+$('#usage').textContent=`ตอนนี้มีเสื้อผ้า ${S.items.length} ชิ้น (จากบอต Telegram ${tgN} ชิ้น) ชุด ${S.outfits.length} วัน`;
+}
+
+
+const VIEWS=[['closet','ตู้เสื้อผ้า','closet'],['outfits','ชุดประจำวัน','cal'],['stats','สรุป','chart'],['backup','ข้อมูล','save']];
+function render(){
+if(!KEY){lockOut();return}
+renderHead();
+for(const v of VIEWS)$('#v-'+v[0]).hidden=S.view!==v[0];
+$('#tabs').innerHTML=VIEWS.map(v=>`<button data-view="${v[0]}" ${S.view===v[0]?'aria-current="page"':''}>${ic(v[2])}${v[1]}</button>`).join('');
+const fab=$('#fab');
+if(S.view==='closet'){fab.hidden=!S.items.length;fab.innerHTML=ic('plus')+'เพิ่มเสื้อผ้า';fab.dataset.act='add-item'}
+else if(S.view==='outfits'){fab.hidden=!S.outfits.length;fab.innerHTML=ic('plus')+'บันทึกชุดวันนี้';fab.dataset.act='add-outfit'}
+else fab.hidden=true;
+({closet:renderCloset,outfits:renderOutfits,stats:renderStats,backup:renderBackup})[S.view]();
+}
+function go(){const h=location.hash.slice(1);S.view=VIEWS.some(v=>v[0]===h)?h:'closet';render();window.scrollTo(0,0)}
+
+
+let lastFocus=null;
+function openSheet(title,html){lastFocus=document.activeElement;$('#sheet').innerHTML=`<div class="sh"><h2 id="shh">${title}</h2><button class="x" data-act="close" aria-label="ปิด">${ic('x')}</button></div>${html}`;$('#sheet').setAttribute('aria-labelledby','shh');$('#ov').classList.add('open');document.body.style.overflow='hidden';setTimeout(()=>$('#sheet .x').focus(),30)}
+function closeSheet(){$('#ov').classList.remove('open');document.body.style.overflow='';$('#sheet').innerHTML='';lastFocus&&lastFocus.isConnected&&lastFocus.focus()}
+let curPhoto='';
+const pickHtml=(p,label)=>`<label class="pick" id="pick">${p?`<img src="${esc(p)}" alt="รูปที่เลือก">`:`<span>${ic('cam')}${label}<br><small>แตะเพื่อถ่ายรูปหรือเลือกจากคลังภาพ</small></span>`}<input type="file" accept="image/*" id="file" class="vh"></label>${p?'<button type="button" class="link" data-act="rm-photo">ลบรูป</button>':''}`;
+function bindPhoto(p,label){curPhoto=p||'';const f=$('#file');f.onchange=async()=>{const file=f.files[0];if(!file)return;try{curPhoto=await resize(file);const w=$('#pick');w.outerHTML=pickHtml(curPhoto,label).replace(/<button[^]*$/,'');bindPhoto(curPhoto,label)}catch(e){toast('เปิดรูปนี้ไม่ได้ ลองรูปอื่น')}}}
+function resize(file,max=800){return new Promise((res,rej)=>{const u=URL.createObjectURL(file);const img=new Image();img.onload=()=>{const s=Math.min(1,max/Math.max(img.width,img.height));const c=document.createElement('canvas');c.width=Math.round(img.width*s);c.height=Math.round(img.height*s);c.getContext('2d').drawImage(img,0,0,c.width,c.height);URL.revokeObjectURL(u);res(c.toDataURL('image/jpeg',.8))};img.onerror=()=>{URL.revokeObjectURL(u);rej()};img.src=u})}
+
+function itemForm(it){
+const e=it||{id:'',name:'',cat:S.cat!=='all'?S.cat:'top',brand:'',price:'',date:today(),store:'',color:'',note:'',photo:''};
+aiDraft={};const {m,last}=wearMap();const w=m[e.id]||0;
+openSheet(it?'แก้ไขเสื้อผ้า':'เพิ่มเสื้อผ้า',`<form id="fi">
+${pickHtml(e.photo,'รูปเสื้อผ้า')}
+<div class="ai" id="aibox"><button type="button" class="btn pri" data-act="ai-id">${ic('spark')}ให้ AI ช่วยดูรูปและกรอกข้อมูล</button><p class="note">AI ดูจากรูป และจากยี่ห้อ/รุ่นที่คุณกรอกไว้ (ถ้ามี) แล้วเติมชื่อ หมวด ยี่ห้อ รุ่น สี เนื้อผ้า ให้ แก้ไขได้ก่อนบันทึก</p><div id="aires">${e.ai?`<div class="res"><span class="tag${e.verified?' ok':''}">${e.verified?'ยืนยันแล้ว':'AI คาดเดา ยังไม่ได้ยืนยันกับเว็บ'}</span><br>${esc(e.ai)}</div>`:''}</div></div>
+<label class="f" for="i-n">ชื่อ${e.via==='telegram'?'<span class="tg">จาก Telegram</span>':''}</label><input id="i-n" name="name" required maxlength="80" value="${esc(e.name)}" placeholder="เช่น เสื้อเชิ้ตลินินสีขาว">
+<span class="lb">หมวด</span><div class="catpick">${CATS.map(c=>`<label class="cp"><input type="radio" name="cat" value="${c[0]}" ${e.cat===c[0]?'checked':''}>${ic(c[0])}<span>${c[1]}</span></label>`).join('')}</div>
+<div class="row2"><div><label class="f" for="i-p">ราคา (บาท)</label><input id="i-p" name="price" inputmode="decimal" value="${e.price===''||e.price===0&&!it?'':esc(e.price)}" placeholder="0"></div><div><label class="f" for="i-d">วันที่ซื้อ</label><input id="i-d" name="date" type="date" value="${esc(e.date)}"></div></div>
+<span class="lb">สภาพตอนซื้อ</span><div class="catpick" style="grid-template-columns:repeat(2,minmax(0,1fr))"><label class="cp"><input type="radio" name="hand" value="new" ${e.hand!=='used'?'checked':''}>${ic('spark')}<span>มือหนึ่ง</span></label><label class="cp"><input type="radio" name="hand" value="used" ${e.hand==='used'?'checked':''}>${ic('repeat')}<span>มือสอง</span></label></div>
+<label class="f" for="i-q">คะแนนสภาพ <b id="qv">${e.cond||10}</b>/10</label><input id="i-q" name="cond" type="range" min="1" max="10" step="1" value="${e.cond||10}" style="padding:0;min-height:44px;accent-color:var(--acc)">
+<div class="row2"><div><label class="f" for="i-b">ยี่ห้อ</label><input id="i-b" name="brand" maxlength="60" value="${esc(e.brand)}"></div><div><label class="f" for="i-m">รุ่น</label><input id="i-m" name="model" maxlength="80" value="${esc(e.model||'')}"></div></div>
+<div class="row2"><div><label class="f" for="i-c">สี</label><input id="i-c" name="color" maxlength="40" value="${esc(e.color)}" placeholder="เช่น ขาว, น้ำเงินเข้ม"></div><div><label class="f" for="i-t">เนื้อผ้า</label><input id="i-t" name="material" maxlength="60" value="${esc(e.material||'')}" placeholder="เช่น ลินิน, เดนิม"></div></div>
+<div class="row2"><div><label class="f" for="i-y">สไตล์</label><input id="i-y" name="style" maxlength="60" value="${esc(e.style||'')}" placeholder="เช่น คลาสสิก, ลำลอง"></div><div><label class="f" for="i-s">ร้านที่ซื้อ</label><input id="i-s" name="store" maxlength="60" value="${esc(e.store)}"></div></div>
+<label class="f" for="i-o">โน้ต</label><textarea id="i-o" name="note" maxlength="300" placeholder="ไซซ์ วิธีซัก หรืออะไรก็ได้">${esc(e.note)}</textarea>
+${it?`<p class="meta">${e.hand==='used'?`ซื้อมือสอง สภาพ ${e.cond||10}/10 · `:''}ใส่แล้ว <b>${w} ครั้ง</b>${w?` · เฉลี่ยครั้งละ <b>${baht((e.price||0)/w)}</b> · ใส่ล่าสุด ${fdate(last[e.id])}`:' · ยังไม่เคยบันทึกว่าใส่'}</p>`:''}
+<div class="acts">${it?`<button type="button" class="btn dan" data-act="del-item" data-id="${esc(e.id)}">${ic('trash')}ลบ</button>`:''}<button class="btn pri" type="submit" id="isave">${ic('check')}บันทึก</button></div></form>`);
+bindPhoto(e.photo,'รูปเสื้อผ้า');
+$('#i-q').oninput=ev=>{$('#qv').textContent=ev.target.value};
+$('#fi').onsubmit=async ev=>{ev.preventDefault();const sb=$('#isave');sb.disabled=true;const f=new FormData(ev.target);const v={...e,id:e.id||uid(),name:String(f.get('name')).trim()||'ไม่มีชื่อ',cat:f.get('cat')||'other',price:parseFloat(String(f.get('price')).replace(/[^\d.]/g,''))||0,date:f.get('date')||today(),brand:String(f.get('brand')).trim(),store:String(f.get('store')).trim(),color:String(f.get('color')).trim(),note:String(f.get('note')).trim(),model:String(f.get('model')).trim(),material:String(f.get('material')).trim(),style:String(f.get('style')).trim(),ai:aiDraft.ai??e.ai??'',hand:f.get('hand')==='used'?'used':'new',cond:Math.min(10,Math.max(1,parseInt(f.get('cond'))||10)),verified:false,photo:curPhoto,created:e.created||Date.now()};
+if(!await put('items',v)){sb.disabled=false;return}
+const k=S.items.findIndex(i=>i.id===v.id);if(k>=0)S.items[k]=v;else S.items.push(v);closeSheet();render();toast(it?'บันทึกการแก้ไขแล้ว':'เพิ่ม '+v.name+' แล้ว')};
+}
+
+function outfitForm(o,date,pre){
+const e=o||{id:'',date:date||today(),items:pre?pre.items:[],photo:'',note:pre?pre.note:''};
+const sel=new Set(e.items.filter(byId));let fc='all';
+openSheet(o?'แก้ไขชุด':'บันทึกชุดที่ใส่',`<form id="fo">
+<label class="f" for="o-d">วันที่</label><input id="o-d" name="date" type="date" value="${esc(e.date)}" required>
+<span class="lb">เลือกชิ้นที่ใส่ · เลือกแล้ว <b id="selc">${sel.size}</b> ชิ้น</span>
+<div class="scroll chips" id="ochips" style="margin-top:0"></div><div class="pgrid" id="pgrid"></div>
+<span class="lb">รูปชุดทั้งตัว (ไม่ใส่ก็ได้)</span>
+${pickHtml(e.photo,'รูปชุดวันนี้')}
+<label class="f" for="o-n">โอกาส / โน้ต</label><input id="o-n" name="note" maxlength="120" value="${esc(e.note)}" placeholder="เช่น ประชุมลูกค้า, ไปเที่ยว">
+<div class="acts">${o?`<button type="button" class="btn dan" data-act="del-outfit" data-id="${esc(e.id)}">${ic('trash')}ลบ</button>`:''}<button class="btn pri" type="submit" id="osave">${ic('check')}บันทึกชุด</button></div></form>`);
+bindPhoto(e.photo,'รูปชุดวันนี้');
+const draw=()=>{
+if(!S.items.length){$('#ochips').innerHTML='';$('#pgrid').innerHTML=`<div class="note" style="grid-column:1/-1">ยังไม่มีเสื้อผ้าในตู้ <button type="button" class="link" data-act="add-item">เพิ่มเสื้อผ้าก่อน</button></div>`;return}
+const used=CATS.filter(c=>S.items.some(i=>i.cat===c[0]));
+$('#ochips').innerHTML=`<button type="button" class="chip" data-oc="all" aria-pressed="${fc==='all'}">ทั้งหมด</button>`+used.map(c=>`<button type="button" class="chip" data-oc="${c[0]}" aria-pressed="${fc===c[0]}">${ic(c[0])}${c[1]}</button>`).join('');
+const list=S.items.filter(i=>fc==='all'||i.cat===fc).sort((a,b)=>(sel.has(b.id)-sel.has(a.id))||(b.date||'').localeCompare(a.date||''));
+$('#pgrid').innerHTML=list.map(i=>`<button type="button" class="pt" data-pick="${esc(i.id)}" aria-pressed="${sel.has(i.id)}"><span class="ph">${thumb(i)}</span><em>${esc(i.name)}</em><span class="ck">${ic('check')}</span></button>`).join('');
+$('#selc').textContent=sel.size};
+draw();
+$('#ochips').onclick=ev=>{const b=ev.target.closest('[data-oc]');if(b){fc=b.dataset.oc;draw()}};
+$('#pgrid').onclick=ev=>{const b=ev.target.closest('[data-pick]');if(!b)return;const id=b.dataset.pick;sel.has(id)?sel.delete(id):sel.add(id);b.setAttribute('aria-pressed',sel.has(id));$('#selc').textContent=sel.size};
+$('#fo').onsubmit=async ev=>{ev.preventDefault();if(!sel.size&&!curPhoto){toast('เลือกอย่างน้อยหนึ่งชิ้น หรือใส่รูปชุด');return}const sb=$('#osave');sb.disabled=true;const f=new FormData(ev.target);const v={...e,id:e.id||uid(),date:f.get('date')||today(),items:[...sel],photo:curPhoto,note:String(f.get('note')).trim(),created:e.created||Date.now()};
+if(!await put('outfits',v)){sb.disabled=false;return}
+const k=S.outfits.findIndex(x=>x.id===v.id);if(k>=0)S.outfits[k]=v;else S.outfits.push(v);closeSheet();if(S.view!=='outfits')location.hash='outfits';else render();toast('บันทึกชุดวันที่ '+fdate(v.date)+' แล้ว')};
+}
+
+async function removeItem(id){S.items=S.items.filter(i=>i.id!==id);await del('items',id);for(const o of S.outfits)if(o.items.includes(id)){o.items=o.items.filter(x=>x!==id);await put('outfits',o)}}
+
+
+async function addSample(){
+const d=k=>{const x=new Date();x.setDate(x.getDate()-k);return ymd(x)};
+const it=[['เสื้อเชิ้ตลินินสีขาว','top','Uniqlo',990,40,'ขาว'],['เสื้อโปโลสีกรม','top','Lacoste',3200,90,'กรม'],['กางเกงสแล็คสีเทา','bottom','Zara',1590,60,'เทา'],['กางเกงยีนส์ทรงตรง','bottom',"Levi's",2790,200,'น้ำเงิน'],['รองเท้าหนังสีน้ำตาล','shoes','Clarks',4500,150,'น้ำตาล'],['แจ็กเก็ตยีนส์มือสอง','outer',"Levi's",1200,12,'น้ำเงิน'],['นาฬิกาสายหนัง','acc','Casio',1890,300,'น้ำตาล']].map((a,n)=>({id:'smp'+n,name:a[0],cat:a[1],brand:a[2],price:a[3],date:d(a[4]),store:'',color:a[5],note:'ข้อมูลตัวอย่าง',photo:'',hand:n===5?'used':'new',cond:n===5?8:10,created:Date.now()-n,sample:true}));
+const ou=[[0,['smp0','smp2','smp4','smp6'],'ประชุมลูกค้า'],[1,['smp1','smp3'],'วันสบาย ๆ'],[3,['smp0','smp3','smp4'],'ประชุม BNI'],[5,['smp1','smp2','smp4','smp6'],'']].map((a,n)=>({id:'smpo'+n,date:d(a[0]),items:a[1],photo:'',note:a[2],created:Date.now()-n,sample:true}));
+for(const x of it){if(!byId(x.id)){S.items.push(x);await put('items',x)}}
+for(const x of ou){if(!S.outfits.some(o=>o.id===x.id)){S.outfits.push(x);await put('outfits',x)}}
+render();toast('ใส่ข้อมูลตัวอย่างแล้ว');
+}
+async function rmSample(){for(const i of S.items.filter(i=>i.sample))await del('items',i.id);for(const o of S.outfits.filter(o=>o.sample))await del('outfits',o.id);S.items=S.items.filter(i=>!i.sample);S.outfits=S.outfits.filter(o=>!o.sample);render();toast('ลบข้อมูลตัวอย่างแล้ว')}
+
+
+const dump=()=>JSON.stringify({app:'wardrobe',version:2,exported:new Date().toISOString(),items:S.items,outfits:S.outfits});
+const cleanItem=i=>i&&typeof i.id==='string'?{id:i.id.slice(0,40),name:String(i.name||'ไม่มีชื่อ').slice(0,80),cat:CATS.some(c=>c[0]===i.cat)?i.cat:'other',brand:String(i.brand||'').slice(0,60),price:Math.max(0,+i.price||0),date:/^\d{4}-\d\d-\d\d$/.test(i.date)?i.date:today(),store:String(i.store||'').slice(0,60),color:String(i.color||'').slice(0,40),note:String(i.note||'').slice(0,300),model:String(i.model||'').slice(0,80),material:String(i.material||'').slice(0,60),style:String(i.style||'').slice(0,60),ai:String(i.ai||'').slice(0,1200),hand:i.hand==='used'?'used':'new',cond:Math.min(10,Math.max(1,parseInt(i.cond)||10)),verified:false,photo:okImg(i.photo),created:+i.created||Date.now(),sample:!!i.sample,via:i.via==='telegram'?'telegram':undefined}:null;
+const cleanOut=o=>o&&typeof o.id==='string'&&/^\d{4}-\d\d-\d\d$/.test(o.date)?{id:o.id.slice(0,40),date:o.date,items:Array.isArray(o.items)?o.items.filter(x=>typeof x==='string').slice(0,40):[],photo:okImg(o.photo),note:String(o.note||'').slice(0,120),created:+o.created||Date.now(),sample:!!o.sample}:null;
+async function importText(t){let d;try{d=JSON.parse(t)}catch(e){toast('ไฟล์นี้อ่านไม่ได้');return}
+const its=(Array.isArray(d.items)?d.items:[]).map(cleanItem).filter(Boolean),ous=(Array.isArray(d.outfits)?d.outfits:[]).map(cleanOut).filter(Boolean);
+if(!its.length&&!ous.length){toast('ไม่พบข้อมูลตู้เสื้อผ้าในไฟล์นี้');return}
+let n=0,fail=0;const tot=its.length+ous.length;
+for(const i of its){toast(`กำลังอัปโหลด ${++n}/${tot}`);if(!await put('items',i)){fail++;continue}const k=S.items.findIndex(x=>x.id===i.id);k>=0?S.items[k]=i:S.items.push(i)}
+for(const o of ous){toast(`กำลังอัปโหลด ${++n}/${tot}`);if(!await put('outfits',o)){fail++;continue}const k=S.outfits.findIndex(x=>x.id===o.id);k>=0?S.outfits[k]=o:S.outfits.push(o)}
+render();toast(fail?`นำเข้าแล้ว แต่ไม่สำเร็จ ${fail} รายการ ลองเลือกไฟล์เดิมอีกครั้ง`:`นำเข้าเสื้อผ้า ${its.length} ชิ้น ชุด ${ous.length} วันแล้ว`)}
+
+
+document.addEventListener('click',async ev=>{
+const t=ev.target;
+if(t.id==='ov'){closeSheet();return}
+const vg=t.closest('[data-view-go]');if(vg){location.hash=vg.dataset.viewGo;return}
+const v=t.closest('[data-view]');if(v){location.hash=v.dataset.view;return}
+const mb=t.closest('[data-m]');if(mb){stM=mb.dataset.m;renderStats();window.scrollTo({top:0});return}
+const c=t.closest('[data-cat]');if(c){S.cat=c.dataset.cat;renderCloset();return}
+const it=t.closest('[data-item]');if(it){itemForm(byId(it.dataset.item));return}
+const ou=t.closest('[data-outfit]');if(ou){outfitForm(S.outfits.find(o=>o.id===ou.dataset.outfit));return}
+const dy=t.closest('[data-day]');if(dy){const o=S.outfits.find(x=>x.date===dy.dataset.day);outfitForm(o,dy.dataset.day);return}
+const a=t.closest('[data-act]');if(!a)return;
+const act=a.dataset.act;
+if(act==='close')closeSheet();
+else if(act==='add-item'){if($('#ov').classList.contains('open'))closeSheet();itemForm()}
+else if(act==='add-outfit')outfitForm();
+else if(act==='rm-photo'){curPhoto='';const lbl=$('#fo')?'รูปชุดวันนี้':'รูปเสื้อผ้า';$('#pick').outerHTML=pickHtml('',lbl);a.remove();bindPhoto('',lbl)}
+else if(act==='del-item')arm(a,'แตะอีกครั้งเพื่อลบ',async()=>{await removeItem(a.dataset.id);closeSheet();render();toast('ลบแล้ว')});
+else if(act==='del-outfit')arm(a,'แตะอีกครั้งเพื่อลบ',async()=>{S.outfits=S.outfits.filter(o=>o.id!==a.dataset.id);await del('outfits',a.dataset.id);closeSheet();render();toast('ลบชุดแล้ว')});
+else if(act==='sample')addSample();
+else if(act==='used'){S.used=!S.used;renderCloset()}
+else if(act==='ai-id')aiIdentify(a);
+else if(act==='ai-style')aiStyleForm();
+else if(act==='use-sug'){const x=lastSug[+a.dataset.n];if(x){closeSheet();outfitForm(null,today(),{items:x.items,note:x.title})}}
+else if(act==='m-prev'||act==='m-next'){const x=pd(stM+'-01');x.setMonth(x.getMonth()+(act==='m-prev'?-1:1));stM=ymd(x).slice(0,7);renderStats()}
+else if(act==='rm-sample')rmSample();
+});
+$('#q').addEventListener('input',e=>{S.q=e.target.value;renderCloset()});
+$('#sort').addEventListener('change',e=>{S.sort=e.target.value;renderCloset()});
+$('#fab').addEventListener('click',e=>e.currentTarget.dataset.act==='add-item'?itemForm():outfitForm());
+document.addEventListener('keydown',e=>{if(e.key==='Escape'&&$('#ov').classList.contains('open'))closeSheet()});
+window.addEventListener('hashchange',go);
+$('#dl').addEventListener('click',async()=>{try{await DL.save({filename:`wardrobe-backup-${today()}.json`,data:dump()});toast('บันทึกไฟล์สำรองแล้ว')}catch(e){toast('ยังไม่ได้บันทึกไฟล์ ลองคัดลอกข้อมูลแทน')}});
+$('#cp').addEventListener('click',async()=>{try{await navigator.clipboard.writeText(dump());toast('คัดลอกแล้ว')}catch(e){toast('คัดลอกไม่ได้ในเบราว์เซอร์นี้')}});
+$('#im').addEventListener('change',async e=>{const f=e.target.files[0];if(!f)return;await importText(await f.text());e.target.value=''});
+$('#wipe').addEventListener('click',e=>arm(e.currentTarget,'แตะอีกครั้งเพื่อล้างทั้งหมด',async()=>{try{await api('all',{method:'DELETE'});S.items=[];S.outfits=[];render();toast('ล้างข้อมูลแล้ว')}catch(err){toast('ล้างไม่สำเร็จ ลองใหม่อีกครั้ง')}}));
+document.addEventListener('visibilitychange',async()=>{if(document.visibilityState==='visible'&&KEY&&!$('#ov').classList.contains('open')){try{await loadAll();render()}catch(e){}}});
+
+
+(async()=>{
+const hk=/k=([0-9a-f]{40})/.exec(location.hash);
+if(hk){try{localStorage.setItem(KEY_LS,hk[1])}catch(e){}KEY=hk[1];history.replaceState(null,'',location.pathname)}
+else{try{KEY=localStorage.getItem(KEY_LS)||''}catch(e){}}
+if(!KEY){lockOut();return}
+try{await loadAll()}catch(e){if(KEY)$('#warn').innerHTML='<div class="warn">โหลดข้อมูลจากคลาวด์ไม่ได้ ตรวจอินเทอร์เน็ตแล้วรีเฟรชหน้านี้</div>'}
+if(KEY)go();
+})();
+}
+</script>
+</body>
+</html>

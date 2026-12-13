@@ -1,0 +1,12 @@
+{
+  "name": "wardrobe-bot",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "deploy": "wrangler deploy",
+    "page": "node scripts/upload-page.mjs",
+    "schema": "wrangler d1 execute wardrobe --remote --file=schema.sql",
+    "logs": "wrangler tail"
+  },
+  "devDependencies": { "wrangler": "^4" }
+}

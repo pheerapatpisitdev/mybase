@@ -1,0 +1,18 @@
+name = "wardrobe-bot"
+main = "src/worker.js"
+compatibility_date = "2026-12-01"
+workers_dev = true
+
+[observability]
+enabled = true
+
+[[d1_databases]]
+binding = "DB"
+database_name = "wardrobe"
+database_id = "3a8f4111-a1d9-4a9d-a04f-13cf3cabbacc"
+
+[ai]
+binding = "AI"
+
+# Secret (set in the Cloudflare dashboard or with: npx wrangler secret put TELEGRAM_BOT_TOKEN)
+# TELEGRAM_BOT_TOKEN
