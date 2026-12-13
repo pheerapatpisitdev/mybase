@@ -339,13 +339,14 @@ function itemKeyboard(it) {
   const g = groupOf(it);
   const cats = Object.keys(GROUPS[g].cats).map(c => ({ text: (it.cat === c ? '✅ ' : '') + CAT_ICON[c] + ' ' + CATS[c].split('/')[0], callback_data: `c:${it.id}:${c}` }));
   const moves = Object.entries(GROUPS).filter(([k]) => k !== g).map(([k, v]) => ({ text: `🔁 ย้ายไป${v.name}`, callback_data: `g:${it.id}:${k}` }));
-  return { inline_keyboard: [...Array.from({ length: Math.ceil(cats.length / 3) }, (_, i) => cats.slice(i * 3, i * 3 + 3)), moves, [{ text: '🔎 ค้นเว็บยืนยัน', callback_data: `v:${it.id}` }], [{ text: it.hand === 'used' ? '✨ เปลี่ยนเป็นมือหนึ่ง' : '♻️ เปลี่ยนเป็นมือสอง', callback_data: `h:${it.id}` }, { text: '🗑 ลบชิ้นนี้', callback_data: `d:${it.id}` }]] };
+  return { inline_keyboard: [...Array.from({ length: Math.ceil(cats.length / 3) }, (_, i) => cats.slice(i * 3, i * 3 + 3)), moves, [...(it.photo ? [] : [{ text: '📷 แนบรูปทีหลัง', callback_data: `ph:${it.id}` }]), { text: '🔎 ค้นเว็บยืนยัน', callback_data: `v:${it.id}` }], [{ text: it.hand === 'used' ? '✨ เปลี่ยนเป็นมือหนึ่ง' : '♻️ เปลี่ยนเป็นมือสอง', callback_data: `h:${it.id}` }, { text: '🗑 ลบชิ้นนี้', callback_data: `d:${it.id}` }]] };
 }
 const HELP = `วิธีใช้ 👇
 📸 ส่งรูปของ 1 รูป (เสื้อผ้า อุปกรณ์ไฟฟ้า หรือของใช้ทั่วไป) พิมพ์คำบรรยายรูปได้ เช่น <code>590 Uniqlo มือสอง สภาพ 8</code>
+➕ ไม่มีรูปก็ได้ พิมพ์ขึ้นต้นด้วย <b>เพิ่ม</b> เช่น <code>เพิ่ม ทีวี Samsung 55 นิ้ว 15900</code> AI จัดกลุ่มและหมวดให้ ส่งรูปตามทีหลังได้
 ✏️ หลังบันทึก พิมพ์แก้ชิ้นล่าสุดได้ เช่น <code>590</code> · <code>ยี่ห้อ Levi's</code> · <code>รุ่น 501</code> · <code>สี น้ำเงิน</code> · <code>ร้าน ตลาดนัด</code> · <code>ชื่อ ยีนส์ตัวโปรด</code> · <code>มือสอง 8</code>
 🔌 อุปกรณ์ไฟฟ้าใส่เพิ่มได้ <code>ซีเรียล ABC123</code> · <code>ประกัน 2027-06-30</code>
-💸 จดรายจ่าย พิมพ์ เช่น <code>กาแฟ 60</code> · รายรับ <code>รับ เงินเดือน 30000</code>
+💸 จดรายจ่าย พิมพ์เฉย ๆ เช่น <code>กาแฟ 60</code> · รายรับ <code>รับ เงินเดือน 30000</code>
 🧾 ส่งรูปสลิปโอนเงิน บอตอ่านยอด วันที่ และผู้รับ แล้วบันทึกเป็นรายจ่าย
 📊 /money สรุปรายรับรายจ่ายเดือนนี้
 🌐 /web เปิดหน้า mYBase
@@ -395,6 +396,11 @@ async function onUpdate(env, u, origin) {
     }
     const it = await getItem(env, id);
     if (!it) { await tg(env, 'answerCallbackQuery', { callback_query_id: cb.id, text: 'ไม่พบชิ้นนี้แล้ว' }); return; }
+    if (k === 'ph') {
+      await kvSet(env, 'attach:' + chat, JSON.stringify({ id, at: Date.now() }));
+      await tg(env, 'answerCallbackQuery', { callback_query_id: cb.id });
+      await say(env, chat, `📷 ส่งรูปของ <b>${h(it.name)}</b> มาได้เลยครับ (ภายใน 15 นาที)`); return;
+    }
     if (k === 'd') {
       await env.DB.prepare('DELETE FROM items WHERE id=?').bind(id).run(); await dropPhoto(env, it.photo);
       await tg(env, 'editMessageText', { chat_id: chat, message_id: cb.message.message_id, text: `🗑 ลบ ${it.name} แล้ว` });
@@ -439,6 +445,16 @@ async function onUpdate(env, u, origin) {
       await addProfilePhoto(env, chat, await savePhoto(env, img.bytes, img.mime));
       return;
     }
+    const att = await kvGet(env, 'attach:' + chat);
+    if (att) {
+      await env.DB.prepare('DELETE FROM kv WHERE k=?').bind('attach:' + chat).run();
+      const a = JSON.parse(att); const it = Date.now() - a.at < 15 * 60e3 && await getItem(env, a.id);
+      if (it) {
+        if (it.photo) await dropPhoto(env, it.photo);
+        it.photo = await savePhoto(env, img.bytes, img.mime); await putRow(env, 'items', it); await setPending(env, chat, it.id);
+        await say(env, chat, `📷 แนบรูปให้ ${h(it.name)} แล้ว\n\n${summary(it)}`, { reply_markup: itemKeyboard(it) }); return;
+      }
+    }
     const photo = await savePhoto(env, img.bytes, img.mime);
     let r = null, aiNote = '';
     try { const a = await aiRead(env, IDENTIFY(msg.caption), img); r = a.data && typeof a.data === 'object' ? a.data : null; if (r) r._by = a.by; }
@@ -462,6 +478,8 @@ async function onUpdate(env, u, origin) {
     return;
   }
 
+  const addM = /^(?:เพิ่ม(?:ของ)?|add\s)\s*(.+)$/is.exec(text);
+  if (addM && addM[1].trim()) { await tg(env, 'sendChatAction', { chat_id: chat, action: 'typing' }); await addItemText(env, chat, addM[1].trim()); return; }
   if (text) {
     const p = await env.DB.prepare('SELECT item_id, created FROM pending WHERE chat_id=?').bind(String(chat)).first();
     const mp = parseMoney(text);
@@ -494,9 +512,10 @@ async function addProfilePhoto(env, chat, path) {
 }
 async function setPending(env, chat, id) { await env.DB.prepare('INSERT INTO pending(chat_id,item_id,created) VALUES(?,?,?) ON CONFLICT(chat_id) DO UPDATE SET item_id=excluded.item_id,created=excluded.created').bind(String(chat), id, Date.now()).run(); }
 
-async function saveItem(env, chat, photo, r, caption, aiNote = '') {
+async function saveItem(env, chat, photo, r, caption, aiNote = '', pre = null) {
   const it = { id: uid(), name: '', group: 'clothes', cat: 'other', brand: '', model: '', price: 0, date: todayTH(), store: '', color: '', material: '', style: '', note: '', ai: '', hand: 'new', cond: 10, verified: false, photo, created: Date.now(), via: 'telegram' };
-  const rest = parseCaption(caption, it);
+  if (pre) Object.assign(it, pre);
+  const rest = pre ? S2(caption) : parseCaption(caption, it);
   if (it.price > 0) it.price_src = 'caption';
   if (r) {
     const fill = (f, v, max = 60) => { v = S2(v); if (v && !it[f]) it[f] = v.slice(0, max); };
@@ -513,12 +532,48 @@ async function saveItem(env, chat, photo, r, caption, aiNote = '') {
     }
     if (r._by) it.ai_by = r._by;
     const bm = [S2(r.brand), S2(r.model)].filter(Boolean).join(' ');
-    it.ai = [S2(r.details), bm ? `ยี่ห้อ/รุ่นที่ AI คิดว่าเป็น: ${bm} (ความมั่นใจ${S2(r.confidence) || '-'})` : 'AI ระบุยี่ห้อ/รุ่นจากรูปไม่ได้'].filter(Boolean).join('\n').slice(0, 1200);
+    it.ai = [S2(r.details), bm ? `ยี่ห้อ/รุ่นที่ AI คิดว่าเป็น: ${bm} (ความมั่นใจ${S2(r.confidence) || '-'})` : (photo ? 'AI ระบุยี่ห้อ/รุ่นจากรูปไม่ได้' : 'ไม่ได้ระบุยี่ห้อ/รุ่น')].filter(Boolean).join('\n').slice(0, 1200);
   }
   if (!it.name) it.name = rest || 'ของใหม่';
   await putRow(env, 'items', it);
   await setPending(env, chat, it.id);
-  await say(env, chat, `✅ บันทึกแล้ว\n\n${summary(it)}${it.ai ? `\n\n🤖 <i>AI คาดเดา ยังไม่ได้ยืนยันกับเว็บ</i>` : ''}${aiNote}\n\n✏️ พิมพ์แก้ได้ เช่น <code>590</code> หรือ <code>ยี่ห้อ Uniqlo</code>`, { reply_markup: itemKeyboard(it) });
+  await say(env, chat, `✅ บันทึกแล้ว${photo ? '' : ' (ยังไม่มีรูป)'}\n\n${summary(it)}${it.ai ? `\n\n🤖 <i>AI คาดเดา ยังไม่ได้ยืนยันกับเว็บ</i>` : ''}${aiNote}\n\n✏️ พิมพ์แก้ได้ เช่น <code>590</code> หรือ <code>ยี่ห้อ Uniqlo</code>${photo ? '' : '\n📷 กด แนบรูปทีหลัง แล้วส่งรูปมาได้'}`, { reply_markup: itemKeyboard(it) });
+}
+// price = the last number in the text that isn't a size/spec (55 นิ้ว, 256GB, 5000mAh ...)
+function textPrice(t) {
+  const UNIT = /^\s*(?:นิ้ว|inch|in\b|"|gb|tb|mb|mah|w\b|วัตต์|v\b|hz|ml|l\b|ลิตร|cm|ซม|mm|มม|kg|กก|g\b|กรัม|ชิ้น|ตัว|คู่|อัน|เครื่อง|ปี|เดือน|k\b|mp|core|นาที|ชม|x)/i;
+  let best = null;
+  for (const m of t.matchAll(/(?:฿|ราคา\s*)?(\d[\d,]*(?:\.\d+)?)(\s*(?:บาท|฿|thb|\.-)?)/gi)) {
+    const after = t.slice(m.index + m[0].length);
+    const marked = /฿|ราคา|บาท|thb|\.-/i.test(m[0]);
+    if (!marked && UNIT.test(after)) continue;
+    if (!marked && /[a-z\-]$/i.test(t.slice(0, m.index))) continue;
+    if (!marked && /(?:สภาพ|มือ)\s*$/.test(t.slice(0, m.index))) continue; // part of a model code like A55 or XM-5
+    const v = parseFloat(m[1].replace(/,/g, '')); if (!(v > 0)) continue;
+    if (marked) return { v, raw: m[0] };
+    best = { v, raw: m[0] };
+  }
+  return best;
+}
+async function addItemText(env, chat, text) {
+  text = text.slice(0, 300);
+  const pr = textPrice(text);
+  const desc = pr ? text.replace(pr.raw, ' ').replace(/\s+/g, ' ').trim() : text;
+  const pre = { via: 'telegram-text' };
+  if (pr) { pre.price = pr.v; pre.price_src = 'chat'; }
+  if (/มือสอง|มือ\s*2|second|used/i.test(text)) pre.hand = 'used';
+  const cm = /สภาพ\s*(\d{1,2})/.exec(text); if (cm) pre.cond = Math.min(10, Math.max(1, +cm[1]));
+  let r = null, aiNote = '';
+  try {
+    const a = await aiRead(env, `คุณเป็นผู้ช่วยจัดคลังของส่วนตัว ผู้ใช้พิมพ์บอกของที่จะเก็บ (ไม่มีรูป): "${desc}"
+ระบุว่าเป็นของชิ้นอะไร อยู่กลุ่มไหน หมวดไหน ยี่ห้อและรุ่นเฉพาะที่ผู้ใช้พิมพ์มา อย่าแต่งข้อมูลเพิ่ม ถ้าไม่มีให้ใส่ null
+กลุ่มและหมวด (ใช้รหัสภาษาอังกฤษ):
+${CAT_LIST}
+หลักเลือกกลุ่ม: เสื้อผ้า รองเท้า กระเป๋า เครื่องประดับ ใช้ clothes / ของที่ใช้ไฟฟ้าหรือแบตเตอรี่ รวมสายชาร์จและอุปกรณ์เสริม ใช้ elec / ของอื่นทั้งหมด ใช้ goods
+ตอบเป็น JSON อย่างเดียว ภาษาไทย (ยี่ห้อและรุ่นเขียนตามต้นฉบับ): {"name":"ชื่อสั้น ๆ เช่น ทีวี Samsung 55 นิ้ว","group":"clothes|elec|goods","cat":"รหัสหมวด","brand":"หรือ null","model":"หรือ null","color":"หรือ null","details":"1 ประโยคว่าเป็นของอะไร","confidence":"สูง|กลาง|ต่ำ"}`, null);
+    r = a.data && typeof a.data === 'object' ? a.data : null; if (r) { r._by = a.by; delete r.price_seen; delete r.serial_seen; }
+  } catch (e) { aiNote = '\n\n⚠️ AI จัดหมวดไม่สำเร็จ บันทึกไว้ก่อน เลือกกลุ่มและหมวดจากปุ่มด้านล่างได้'; pre.group = 'goods'; pre.cat = lastCat('goods'); }
+  await saveItem(env, chat, '', r, desc, aiNote, pre);
 }
 
 async function editItem(env, chat, text, p) {
