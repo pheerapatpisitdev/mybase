@@ -154,17 +154,31 @@ async function tryOn(env, itemIds) {
   parts.push({ text: `Create one realistic, full-body fashion photo, portrait orientation (3:4), of ${person ? `the person shown in the first ${refs.length > 1 ? refs.length + ' images (all the same person; keep their face, skin tone, hair and identity exactly)' : 'image (keep their face, skin tone, hair and identity exactly)'}` : 'an adult person'}${body ? ' with this body: ' + body : ''}, standing naturally, wearing all of the following clothing items together as one outfit. Each item is shown in its own reference image after ${person ? 'the person photos' : 'this text'}, in this order:\n${list}\nCopy each garment faithfully: same colour, pattern, cut, fabric texture and details. Do not add other garments, logos or text. Plain light background, soft natural light, whole body visible from head to shoes.` });
   for (const p of refs) parts.push({ inline_data: { mime_type: p.mime, data: b64(p.bytes) } });
   for (const it of items) { const ph = it.photo && await photoBytes(env, it.photo); if (ph) parts.push({ inline_data: { mime_type: ph.mime, data: b64(ph.bytes) } }); }
-  const model = String(env.GEMINI_IMAGE_MODEL || 'gemini-3.1-flash-image').replace(/[^\w.\-]/g, '');
+  const models = [...new Set([env.GEMINI_IMAGE_MODEL || 'gemini-3.1-flash-image', 'gemini-2.5-flash-image'].map(m => String(m).replace(/[^\w.\-]/g, '')))];
+  let res;
+  for (const model of models) { res = await tryOnModel(env, model, parts); res.model = model; if (!res.error || !/busy|model_unavailable|failed/.test(res.error)) break; }
+  if (res.image) { res.used_photo = !!person; res.refs = refs.length; }
+  return res;
+}
+async function tryOnModel(env, model, parts) {
   const call = gc => fetch(`https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`, { method: 'POST', headers: { 'content-type': 'application/json', 'x-goog-api-key': env.GEMINI_API_KEY }, body: JSON.stringify({ contents: [{ role: 'user', parts }], generationConfig: gc }) });
   let r = await call({ responseModalities: ['TEXT', 'IMAGE'], imageConfig: { aspectRatio: '3:4' } });
   if (r.status === 400) r = await call({ responseModalities: ['TEXT', 'IMAGE'] });
-  for (let i = 0; (r.status === 429 || r.status === 503) && i < 2; i++) { await sleep(3000 * (i + 1)); r = await call({ responseModalities: ['TEXT', 'IMAGE'] }); }
-  if (!r.ok) { console.log('tryon http', r.status); return { error: r.status === 404 ? 'model_unavailable' : r.status === 429 ? 'busy' : r.status === 400 || r.status === 403 ? 'model_unavailable' : 'failed', status: r.status }; }
+  for (let i = 0; (r.status === 429 || r.status === 503) && i < 3; i++) {
+    let wait = 4000 * (i + 1);
+    try { const e = await r.clone().json(); const ri = ((e.error && e.error.details) || []).find(x => x.retryDelay); if (ri) wait = Math.min(25000, (parseFloat(ri.retryDelay) || 4) * 1000 + 500); } catch (e) {}
+    await sleep(wait); r = await call({ responseModalities: ['TEXT', 'IMAGE'] });
+  }
+  if (!r.ok) {
+    let detail = ''; try { const e = await r.json(); detail = String((e.error && (e.error.status + ': ' + e.error.message)) || '').replace(/key=[^&\s]+/g, '').slice(0, 220); } catch (e) {}
+    console.log('tryon http', r.status, detail);
+    return { error: r.status === 404 ? 'model_unavailable' : r.status === 429 ? (/limit: 0|quota/i.test(detail) ? 'quota' : 'busy') : r.status === 400 || r.status === 403 ? 'model_unavailable' : 'failed', status: r.status, detail };
+  }
   const d = await r.json();
   const ps = (d.candidates && d.candidates[0] && d.candidates[0].content && d.candidates[0].content.parts) || [];
   const im = ps.filter(p => !p.thought).map(p => p.inlineData || p.inline_data).filter(Boolean).pop();
   if (!im || !im.data) { console.log('tryon no image', d.candidates && d.candidates[0] && d.candidates[0].finishReason); return { error: 'no_image' }; }
-  return { image: `data:${im.mimeType || im.mime_type || 'image/png'};base64,${im.data}`, mime: im.mimeType || im.mime_type || 'image/png', data: im.data, used_photo: !!person, refs: refs.length };
+  return { image: `data:${im.mimeType || im.mime_type || 'image/png'};base64,${im.data}`, mime: im.mimeType || im.mime_type || 'image/png', data: im.data };
 }
 async function gemmaJSON(env, prompt, image) {
   const content = [{ type: 'text', text: prompt }];
@@ -195,14 +209,14 @@ async function aiJSON(env, prompt, image) { return (await aiRead(env, prompt, im
 const CAT_LIST = Object.entries(GROUPS).map(([g, v]) => `- กลุ่ม ${g} (${v.name}): ` + Object.entries(v.cats).map(([c, n]) => `${c}=${n}`).join(', ')).join('\n');
 const IDENTIFY = hint => `คุณเป็นผู้ช่วยจัดคลังของส่วนตัว ดูรูปสิ่งของที่แนบมา 1 รูป
 ข้อความที่ผู้ใช้พิมพ์มากับรูป: "${hint || ''}"
-ขั้นแรก ดูว่ารูปเป็นสลิปโอนเงินหรือหลักฐานการชำระเงินจากแอปธนาคาร/e-wallet (kind=slip) หรือเป็นสิ่งของที่จะเก็บ (kind=item) ถ้าไม่แน่ใจใช้ kind=unsure
+ขั้นแรก ดูว่ารูปเป็นสลิปโอนเงินหรือหลักฐานการชำระเงินจากแอปธนาคาร/e-wallet (kind=slip) หรือเป็นรูปคนเป็นหลัก เช่น เซลฟี่ รูปบุคคล หรือคนยืนใส่ชุดทั้งตัว ที่ไม่ใช่รูปสินค้า (kind=person) หรือเป็นสิ่งของที่จะเก็บ (kind=item) ถ้าไม่แน่ใจใช้ kind=unsure
 งานเมื่อเป็นสิ่งของ: ระบุว่าเป็นของชิ้นอะไร อยู่กลุ่มไหน หมวดไหน ยี่ห้อและรุ่นเท่าที่ดูได้จากโลโก้ ป้าย หรือดีไซน์ที่เห็นชัด ถ้าผู้ใช้พิมพ์ยี่ห้อหรือรุ่นมา ให้ใช้ตามนั้น อย่าแต่งข้อมูล ถ้าไม่แน่ใจให้ใส่ null
 กลุ่มและหมวด (ใช้รหัสภาษาอังกฤษ):
 ${CAT_LIST}
 หลักเลือกกลุ่ม: เสื้อผ้า รองเท้า กระเป๋า เครื่องประดับ ใช้ clothes / ของที่ใช้ไฟฟ้าหรือแบตเตอรี่ รวมสายชาร์จ เคส อุปกรณ์เสริมของอุปกรณ์ไฟฟ้า ใช้ elec / ของอื่นทั้งหมด ใช้ goods
 หลักเลือกหมวดเสื้อผ้า: เสื้อสูท เบลเซอร์ หรือชุดสูททั้งชุด ใช้ suit กางเกงยีนส์ใช้ jeans แต่แจ็กเก็ตยีนส์ใช้ outer เสื้อเชิ้ตที่มีปกและกระดุมผ่าหน้าใช้ shirt เนกไทใช้ tie หมวกทุกแบบใช้ hat เข็มขัดใช้ belt นาฬิกาอัจฉริยะใช้ wearable ส่วนนาฬิกาธรรมดาใช้ acc
 ตอบเป็น JSON อย่างเดียว ภาษาไทย (ชื่อยี่ห้อและรุ่นเขียนตามต้นฉบับ) รูปแบบ:
-{"kind":"item|slip|unsure","name":"ชื่อสั้น ๆ เช่น แจ็กเก็ตยีนส์ทรง Type 1 หรือ iPhone 15 Pro สีดำ","group":"clothes|elec|goods","cat":"รหัสหมวดจากรายการด้านบน","brand":"หรือ null","model":"หรือ null","color":"สี","material":"เนื้อผ้า (เฉพาะเสื้อผ้า) หรือ null","style":"สไตล์ (เฉพาะเสื้อผ้า) หรือ null","serial_seen":"หมายเลขซีเรียลถ้าเห็นชัดบนป้าย กล่อง หรือหน้าจอ ไม่งั้น null","details":"2-3 ประโยค บรรยายรูปทรง จุดเด่น และการใช้งาน","confidence":"สูง|กลาง|ต่ำ","price_seen":ตัวเลขราคาที่เห็นชัดในรูป เช่น ป้ายราคาหรือหน้าร้านค้าออนไลน์ ถ้าไม่เห็นใส่ null,"currency":"สกุลเงินของราคานั้น เช่น THB USD JPY หรือ null","amount":ยอดเงินในสลิปเป็นตัวเลข หรือ null,"slip_date":"วันที่ทำรายการในสลิป แปลงเป็น ค.ศ. YYYY-MM-DD (สลิปไทยใช้ พ.ศ. และเดือนย่อ เช่น 9 ธ.ค. 69 = 2026-12-09, 11 ธ.ค. 2569 = 2026-12-11) อ่านจากบรรทัดวันที่/เวลาเท่านั้น ห้ามเดา ถ้าอ่านไม่ชัดใส่ null","slip_time":"HH:MM หรือ null","payee":"ชื่อผู้รับเงิน หรือ null","payer":"ชื่อผู้โอน หรือ null","bank":"ธนาคารหรือแอปที่ออกสลิป หรือ null","ref":"เลขที่รายการ/เลขอ้างอิง หรือ null","direction":"out ถ้าเป็นการจ่ายหรือโอนออก in ถ้าเป็นเงินเข้า","money_cat":"ถ้าเป็นสลิปจ่ายเงิน เลือกหนึ่งรหัส: ${Object.entries(MONEY.expense.cats).map(([c, n]) => c + '=' + n).join(', ')} (โอนให้บุคคลที่มีคำนำหน้า นาย นาง น.ส. ใช้ transfer ถ้าไม่รู้ว่าโอนเพื่ออะไร เบี้ยประกันใช้ insurance บริษัทสินเชื่อ/บัตรเครดิตใช้ debt เติมเงินมือถือใช้ bills)"}
+{"kind":"item|slip|person|unsure","name":"ชื่อสั้น ๆ เช่น แจ็กเก็ตยีนส์ทรง Type 1 หรือ iPhone 15 Pro สีดำ","group":"clothes|elec|goods","cat":"รหัสหมวดจากรายการด้านบน","brand":"หรือ null","model":"หรือ null","color":"สี","material":"เนื้อผ้า (เฉพาะเสื้อผ้า) หรือ null","style":"สไตล์ (เฉพาะเสื้อผ้า) หรือ null","serial_seen":"หมายเลขซีเรียลถ้าเห็นชัดบนป้าย กล่อง หรือหน้าจอ ไม่งั้น null","details":"2-3 ประโยค บรรยายรูปทรง จุดเด่น และการใช้งาน","confidence":"สูง|กลาง|ต่ำ","price_seen":ตัวเลขราคาที่เห็นชัดในรูป เช่น ป้ายราคาหรือหน้าร้านค้าออนไลน์ ถ้าไม่เห็นใส่ null,"currency":"สกุลเงินของราคานั้น เช่น THB USD JPY หรือ null","amount":ยอดเงินในสลิปเป็นตัวเลข หรือ null,"slip_date":"วันที่ทำรายการในสลิป แปลงเป็น ค.ศ. YYYY-MM-DD (สลิปไทยใช้ พ.ศ. และเดือนย่อ เช่น 9 ธ.ค. 69 = 2026-12-09, 11 ธ.ค. 2569 = 2026-12-11) อ่านจากบรรทัดวันที่/เวลาเท่านั้น ห้ามเดา ถ้าอ่านไม่ชัดใส่ null","slip_time":"HH:MM หรือ null","payee":"ชื่อผู้รับเงิน หรือ null","payer":"ชื่อผู้โอน หรือ null","bank":"ธนาคารหรือแอปที่ออกสลิป หรือ null","ref":"เลขที่รายการ/เลขอ้างอิง หรือ null","direction":"out ถ้าเป็นการจ่ายหรือโอนออก in ถ้าเป็นเงินเข้า","money_cat":"ถ้าเป็นสลิปจ่ายเงิน เลือกหนึ่งรหัส: ${Object.entries(MONEY.expense.cats).map(([c, n]) => c + '=' + n).join(', ')} (โอนให้บุคคลที่มีคำนำหน้า นาย นาง น.ส. ใช้ transfer ถ้าไม่รู้ว่าโอนเพื่ออะไร เบี้ยประกันใช้ insurance บริษัทสินเชื่อ/บัตรเครดิตใช้ debt เติมเงินมือถือใช้ bills)"}
 เรื่องราคา: ใส่เฉพาะเมื่อเห็นตัวเลขราคาในรูปชัด ๆ ห้ามเดาราคาจากยี่ห้อหรือรุ่น
 เรื่องสลิป: ถ้าเป็นสิ่งของให้ช่องของสลิปเป็น null ถ้าเป็นสลิปให้ช่องของสิ่งของเป็น null ถ้าไม่แน่ใจให้กรอกทั้งสองแบบ ห้ามใส่เลขบัญชี เลขพร้อมเพย์ หรือเบอร์โทรในช่องใดเลย แม้จะถูกปิดบางส่วน`;
 const S2 = v => (v == null || v === 'null') ? '' : String(v).trim();
@@ -375,6 +389,7 @@ async function onUpdate(env, u, origin) {
       if (!raw) { await say(env, chat, 'รูปนั้นบันทึกไปแล้ว หรือหมดอายุแล้วครับ'); return; }
       await env.DB.prepare('DELETE FROM kv WHERE k=?').bind('askp:' + id).run();
       const a = JSON.parse(raw);
+      if (v === 'me') { await addProfilePhoto(env, chat, a.photo); return; }
       if (v === 'slip') await saveSlip(env, chat, a.r, a.photo, a.caption, a.ts); else await saveItem(env, chat, a.photo, a.r, a.caption);
       return;
     }
@@ -421,11 +436,7 @@ async function onUpdate(env, u, origin) {
     const img = await tgFile(env, fileId);
     if (!img || img.bytes.length > 1800000) { await say(env, chat, '⚠️ รับรูปนี้ไม่ได้ ลองส่งเป็นรูปปกติ (ไม่ใช่ไฟล์) อีกครั้งครับ'); return; }
     if (/^\s*(?:รูปผม|รูปฉัน|รูปตัวเอง|รูปของผม|รูปหนู)\s*$/i.test(msg.caption || '')) {
-      const prof = await getProfile(env);
-      prof.photos.unshift(await savePhoto(env, img.bytes, img.mime));
-      for (const old of prof.photos.splice(8)) await dropPhoto(env, old);
-      prof.photo = prof.photos[0]; prof.updated = Date.now(); await kvSet(env, 'profile', JSON.stringify(prof));
-      await say(env, chat, `✅ เก็บรูปของคุณแล้ว (ตอนนี้มี ${prof.photos.length} รูป ใช้ 3 รูปล่าสุดเป็นหลัก)\nใช้สร้างรูปตอนใส่ชุดในหน้าเว็บ (ปุ่ม ดูตอนใส่) รูปเก็บเป็นส่วนตัว ส่งให้ Gemini เฉพาะตอนสร้างรูปเท่านั้น ไม่ได้บันทึกเป็นเสื้อผ้า`);
+      await addProfilePhoto(env, chat, await savePhoto(env, img.bytes, img.mime));
       return;
     }
     const photo = await savePhoto(env, img.bytes, img.mime);
@@ -435,6 +446,12 @@ async function onUpdate(env, u, origin) {
     const kind = r ? S2(r.kind).toLowerCase() : '';
     const msgTs = (msg.date || 0) * 1000 || Date.now();
     if (r && (kind === 'slip' || (kind === 'unsure' && /สลิป|slip|โอน/i.test(msg.caption || '')))) { await saveSlip(env, chat, r, photo, msg.caption, msgTs); return; }
+    if (r && kind === 'person') {
+      const pid = rid(6);
+      await kvSet(env, 'askp:' + pid, JSON.stringify({ photo, r, caption: msg.caption || '', ts: msgTs }));
+      await say(env, chat, '🤔 นี่คือรูปคุณ หรือเสื้อผ้าที่จะเก็บเข้าคลัง?', { reply_markup: { inline_keyboard: [[{ text: '🙋 รูปฉัน (ใช้สร้างรูปตอนใส่ชุด)', callback_data: `p:${pid}:me` }], [{ text: '👕 เสื้อผ้าในรูป', callback_data: `p:${pid}:item` }]] } });
+      return;
+    }
     if (r && kind === 'unsure') {
       const pid = rid(6);
       await kvSet(env, 'askp:' + pid, JSON.stringify({ photo, r, caption: msg.caption || '', ts: msgTs }));
@@ -468,6 +485,13 @@ async function onUpdate(env, u, origin) {
   await say(env, chat, HELP);
 }
 
+async function addProfilePhoto(env, chat, path) {
+  const prof = await getProfile(env);
+  prof.photos.unshift(path);
+  for (const old of prof.photos.splice(8)) await dropPhoto(env, old);
+  prof.photo = prof.photos[0]; prof.updated = Date.now(); prof.ranked = false; await kvSet(env, 'profile', JSON.stringify(prof));
+  await say(env, chat, `✅ เก็บเป็นรูปของคุณแล้ว (ตอนนี้มี ${prof.photos.length} รูป ระบบเลือกรูปที่ดีที่สุดเป็นหลักเอง)\nใช้สร้างรูปตอนใส่ชุดในโปรแกรม ขอชุดวันนี้ รูปเก็บเป็นส่วนตัว ส่งให้ Gemini เฉพาะตอนสร้างรูปเท่านั้น`);
+}
 async function setPending(env, chat, id) { await env.DB.prepare('INSERT INTO pending(chat_id,item_id,created) VALUES(?,?,?) ON CONFLICT(chat_id) DO UPDATE SET item_id=excluded.item_id,created=excluded.created').bind(String(chat), id, Date.now()).run(); }
 
 async function saveItem(env, chat, photo, r, caption, aiNote = '') {
@@ -710,6 +734,22 @@ export default {
 };
 // cron (see wrangler.toml): small upkeep so renames, the Gemini check and slip re-reads happen even when nobody is using the bot
 // one try-on test requested by the user: pick an outfit from the wardrobe, draw it on their photos, save it as today's outfit
+// let Gemini pick the best reference photos of the user (real photos, clear face, full body first)
+async function rankRefs(env) {
+  const prof = await getProfile(env);
+  if (prof.ranked || prof.photos.length <= 3 || !env.GEMINI_API_KEY) return;
+  const parts = [{ text: `These ${prof.photos.length} photos all show the same person. Rank them as references for drawing this person wearing new clothes: prefer real, unedited photos with a clear front-facing face and the whole body visible; put heavily edited or AI-looking studio portraits last. Reply with JSON only: {"order":[photo numbers starting at 1, best first]}` }];
+  const ok = [];
+  for (const ph of prof.photos) { const b = await photoBytes(env, ph); if (b) { parts.push({ text: `Photo ${ok.length + 1}:` }, { inline_data: { mime_type: b.mime, data: b64(b.bytes) } }); ok.push(ph); } }
+  const model = String(env.GEMINI_MODEL || 'gemini-3.8-flash').replace(/[^\w.\-]/g, '');
+  const r = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`, { method: 'POST', headers: { 'content-type': 'application/json', 'x-goog-api-key': env.GEMINI_API_KEY }, body: JSON.stringify({ contents: [{ role: 'user', parts }], generationConfig: { responseMimeType: 'application/json', thinkingConfig: { thinkingLevel: 'low' } } }) });
+  if (!r.ok) return;
+  const d = await r.json(); const txt = ((d.candidates && d.candidates[0] && d.candidates[0].content && d.candidates[0].content.parts) || []).filter(x => !x.thought).map(x => x.text || '').join('');
+  const order = (parseAI(txt).order || []).map(n => ok[(+n) - 1]).filter(Boolean);
+  const seen = [...new Set(order)]; for (const ph of ok) if (!seen.includes(ph)) seen.push(ph);
+  const p2 = await getProfile(env); p2.photos = seen.concat(p2.photos.filter(x => !seen.includes(x))); p2.photo = p2.photos[0]; p2.ranked = true;
+  await kvSet(env, 'profile', JSON.stringify(p2));
+}
 async function runTryonJob(env) {
   let job = null; try { job = JSON.parse(await kvGet(env, 'tryon_job') || 'null'); } catch (e) {}
   if (!job || !['queued', 'waiting_photo'].includes(job.status)) return;
@@ -724,13 +764,14 @@ async function runTryonJob(env) {
     const o = r && (Array.isArray(r.outfits) ? r.outfits[0] : r) || {};
     const ids = (Array.isArray(o.items) ? o.items : []).map(String).filter(id => rows.some(i => i.id === id));
     if (!ids.length) throw new Error('no_outfit');
+    await rankRefs(env).catch(() => {});
     const t = await tryOn(env, ids);
-    if (t.error) throw new Error(t.error);
+    if (t.error) throw new Error(t.error + (t.detail ? ' | ' + t.detail : ''));
     const photo = await savePhoto(env, unb64(t.data), t.mime);
     const out = { id: uid(), date: todayTH(), items: ids, photo, note: (S2(o.title) || 'ชุดจาก AI').slice(0, 60) + ' · AI วาดตอนใส่', why: S2(o.why).slice(0, 400), tryon: true, created: Date.now() };
     await putRow(env, 'outfits', out);
-    await kvSet(env, 'tryon_job', JSON.stringify({ ...job, status: 'done', at: Date.now(), outfit: out.id, refs: t.refs }));
-  } catch (e) { await kvSet(env, 'tryon_job', JSON.stringify({ ...job, status: 'error', at: Date.now(), error: String(e && e.message || e).slice(0, 80) })); }
+    await kvSet(env, 'tryon_job', JSON.stringify({ ...job, status: 'done', at: Date.now(), outfit: out.id, refs: t.refs, model: t.model }));
+  } catch (e) { await kvSet(env, 'tryon_job', JSON.stringify({ ...job, status: 'error', at: Date.now(), error: String(e && e.message || e).slice(0, 300) })); }
 }
 async function onCron(event, env, ctx) {
   ctx.waitUntil(Promise.all([ensureBotProfile(env), probeGemini(env), rereadSlips(env), runTryonJob(env)].map(p => p.catch(e => console.log('cron', e && e.message)))));

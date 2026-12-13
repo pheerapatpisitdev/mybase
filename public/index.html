@@ -55,7 +55,23 @@ body.style .today .go{color:#3f2a80}
 body.navopen .navov{display:block}
 nav.tabs .nh{display:flex;align-items:center;gap:8px;font:600 15px Prompt,sans-serif;margin:16px 6px 6px;padding:8px 10px;border-radius:12px;color:#fff}
 nav.tabs .nh.items{background:#24467a}nav.tabs .nh.money{background:#1f6b4a}nav.tabs .nh.misc{background:none;color:var(--mute);font-size:13px;padding:4px 10px;margin-top:20px}
-nav.tabs .nt{font:600 22px Prompt,sans-serif;padding:4px 16px 0;letter-spacing:.02em}
+nav.tabs .nt{font:600 22px Prompt,sans-serif;padding:4px 16px 10px;letter-spacing:.02em}
+nav.tabs .pg{--pc:light-dark(#2c5596,#86aef0);border-top:1px solid var(--line);padding:6px 0}
+nav.tabs .pg:first-of-type{border-top:0}
+nav.tabs .pg-style{--pc:light-dark(#6446c0,#b9a2ff)}nav.tabs .pg-money{--pc:light-dark(#1f7a52,#6fd3a2)}
+nav.tabs button.prog{font:600 17px Prompt,sans-serif;min-height:54px;gap:12px;padding:0 10px;border-radius:14px;color:var(--ink)}
+nav.tabs .prog .pi{width:36px;height:36px;border-radius:11px;background:var(--pc);color:var(--card);display:grid;place-items:center;flex:none}
+nav.tabs .prog .pi svg{width:20px;height:20px;stroke-width:2}
+nav.tabs .prog .chev{margin-inline-start:auto;width:18px;height:18px;color:var(--mute);transition:transform .2s}
+nav.tabs .prog.on{background:color-mix(in srgb,var(--pc) 13%,transparent)}
+nav.tabs .prog.on .chev{transform:rotate(45deg)}
+nav.tabs button.prog[aria-current]{background:color-mix(in srgb,var(--pc) 13%,transparent)}
+nav.tabs .sub{display:flex;flex-direction:column;gap:2px;margin:6px 0 4px 27px;padding-left:12px;border-left:2px solid color-mix(in srgb,var(--pc) 40%,transparent)}
+nav.tabs .sub button{font-size:14.5px;min-height:42px;padding:0 12px;gap:10px;color:var(--mute);font-weight:400}
+nav.tabs .sub button svg{width:18px;height:18px}
+nav.tabs .sub button[aria-current=page]{color:var(--pc);background:color-mix(in srgb,var(--pc) 13%,transparent);font-weight:600}
+nav.tabs .bottom{margin-top:auto;border-top:1px solid var(--line);padding-top:8px}
+nav.tabs .bottom button{font-size:14px;color:var(--mute)}
 main{padding:14px 0 calc(100px + env(safe-area-inset-bottom))}
 .warn{background:var(--acc);color:#fff;padding:10px 14px;border-radius:12px;margin-bottom:12px;font-size:14px}
 .tools{display:flex;gap:8px}
@@ -584,8 +600,10 @@ renderMode();renderHead();
 if(S.view!=='money')lastItemsView=S.view;
 for(const v of VIEWS)$('#v-'+v[0]).hidden=S.view!==v[0];
 $('#groups').hidden=!(S.view==='closet'||S.view==='stats');renderGroups();
-const nb=v=>{const x=VIEWS.find(y=>y[0]===v[0]);return `<button data-view="${v[0]}" ${S.view===v[0]?'aria-current="page"':''}>${ic(v[2]||x[2])}${v[1]||x[1]}</button>`};
-$('#tabs').innerHTML=`<div class="nt">mYBase</div><div class="nh items">${ic('gother')}คลังของ</div>`+[['closet','ของทั้งหมด','gother'],['stats']].map(nb).join('')+`<div class="nh style">${ic('spark')}ขอชุดวันนี้</div>`+[['style','จัดชุดวันนี้','spark'],['outfits']].map(nb).join('')+`<button data-act="profile">${ic('user')}รูปร่างและรูปของฉัน</button>`+`<div class="nh money">${ic('coin')}รายรับรายจ่าย</div>`+[['money','ภาพรวมและรายการ','coin']].map(nb).join('')+`<div class="nh misc">ตั้งค่า</div>`+[['backup','สำรองและนำเข้าข้อมูล','save']].map(nb).join('');
+const nb=v=>{const x=VIEWS.find(y=>y[0]===v[0]);return `<button data-view="${v[0]}" ${S.view===v[0]?'aria-current="page"':''}>${ic(v[2]||x[2])}<span>${v[1]||x[1]}</span></button>`};
+const PROGS=[['items','คลังของ','gother','closet',[['closet','ของทั้งหมด','gother'],['stats','มูลค่า','chart']]],['style','ขอชุดวันนี้','spark','style',[['style','จัดชุดวันนี้','spark'],['outfits','ชุดที่บันทึกไว้','cal'],['@profile','รูปร่างและรูปของฉัน','user']]],['money','รายรับรายจ่าย','coin','money',[['money','ภาพรวมและรายการ','coin']]]];
+const cur=PROGS.find(pg=>pg[4].some(x=>x[0]===S.view));
+$('#tabs').innerHTML=`<div class="nt">mYBase</div>`+PROGS.map(pg=>{const on=cur===pg;return `<div class="pg pg-${pg[0]}"><button class="prog${on?' on':''}" data-view="${pg[3]}" aria-expanded="${on}"><span class="pi">${ic(pg[2])}</span><span>${pg[1]}</span>${ic('plus','i chev')}</button>${on?`<div class="sub">${pg[4].map(x=>x[0]==='@profile'?`<button data-act="profile">${ic(x[2])}<span>${x[1]}</span></button>`:nb(x)).join('')}</div>`:''}</div>`}).join('')+`<div class="bottom">${nb(['backup','สำรองและนำเข้าข้อมูล','save'])}</div>`;
 const fab=$('#fab');
 if(S.view==='closet'){fab.hidden=!GI().length;fab.innerHTML=ic('plus')+'เพิ่ม'+gName(S.group);fab.dataset.act='add-item'}
 else if(S.view==='outfits'){fab.hidden=!S.outfits.length;fab.innerHTML=ic('plus')+'บันทึกชุดวันนี้';fab.dataset.act='add-outfit'}
@@ -690,7 +708,7 @@ const k=S.money.findIndex(x=>x.id===v.id);if(k>=0)S.money[k]=v;else S.money.push
 function resizeUrl(u,max=900){return new Promise((res,rej)=>{const img=new Image();img.onload=()=>{const s=Math.min(1,max/Math.max(img.width,img.height));const c=document.createElement('canvas');c.width=Math.round(img.width*s);c.height=Math.round(img.height*s);c.getContext('2d').drawImage(img,0,0,c.width,c.height);res(c.toDataURL('image/jpeg',.85))};img.onerror=rej;img.src=u})}
 async function tryOn(btn){const n=+btn.dataset.n,x=lastSug[n];if(!x)return;const box=$('#try'+n);const old=btn.innerHTML;btn.disabled=true;btn.innerHTML='กำลังสร้างรูป...';box.innerHTML=`<div class="aiwait">${ic('user')}<p>Gemini กำลังวาดรูปตอนใส่ชุดนี้ อาจใช้เวลาครึ่งนาที</p></div>`;
 try{const d=await api('tryon',{method:'POST',body:JSON.stringify({items:x.items})});x.tryon=await resizeUrl(d.image);box.innerHTML=`<img src="${x.tryon}" alt="รูปตอนใส่ชุดนี้">${d.used_photo?'':'<p class="note">ยังไม่มีรูปคุณ ใช้คนทั่วไปตามรูปร่างที่ตั้งไว้</p>'}`;btn.innerHTML=`${ic('repeat')}วาดใหม่`}
-catch(e){box.innerHTML=`<p class="note">${({model_unavailable:'key Gemini นี้ยังใช้รุ่นสร้างรูปไม่ได้ ตรวจว่าเปิดการชำระเงินในโปรเจกต์ Gemini แล้ว',busy:'Gemini ไม่ว่างชั่วคราว ลองกดใหม่อีกสักครู่',no_image:'Gemini ไม่ส่งรูปกลับมา (อาจติดตัวกรองรูป) ลองกดใหม่ หรือเปลี่ยนรูปตัวเอง',no_key:'ยังไม่ได้ใส่ key Gemini',no_items:'ไม่พบเสื้อผ้าในชุดนี้'})[e&&e.code]||'สร้างรูปไม่สำเร็จ ลองใหม่อีกครั้ง'} ชุดนี้ยังดูจากรูปเสื้อผ้าด้านบนได้</p>`;btn.innerHTML=old}
+catch(e){box.innerHTML=`<p class="note">${({model_unavailable:'key Gemini นี้ยังใช้รุ่นสร้างรูปไม่ได้ ตรวจว่าเปิดการชำระเงินในโปรเจกต์ Gemini แล้ว',quota:'โควตาการสร้างรูปของ key Gemini นี้หมดหรือยังไม่เปิด ตรวจที่ Google AI Studio',busy:'Gemini ไม่ว่างชั่วคราว ลองกดใหม่อีกสักครู่',no_image:'Gemini ไม่ส่งรูปกลับมา (อาจติดตัวกรองรูป) ลองกดใหม่ หรือเปลี่ยนรูปตัวเอง',no_key:'ยังไม่ได้ใส่ key Gemini',no_items:'ไม่พบเสื้อผ้าในชุดนี้'})[e&&e.code]||'สร้างรูปไม่สำเร็จ ลองใหม่อีกครั้ง'} ชุดนี้ยังดูจากรูปเสื้อผ้าด้านบนได้</p>`;btn.innerHTML=old}
 if(btn.isConnected)btn.disabled=false}
 function profileForm(){const p=PROF||{};
 openSheet('รูปร่างและรูปของฉัน',`<form id="fp"><p class="note" style="margin-top:0">ใช้สร้างรูปตอนใส่ชุด (ปุ่ม ดูตอนใส่) รูปเก็บเป็นส่วนตัว ส่งให้ Gemini เฉพาะตอนกดสร้างรูปเท่านั้น</p>
