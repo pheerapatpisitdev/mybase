@@ -60,7 +60,8 @@ const IDENTIFY = hint => `คุณเป็นผู้ช่วยจัดต
 ข้อความที่ผู้ใช้พิมพ์มากับรูป: "${hint || ''}"
 งาน: ระบุว่าเป็นเสื้อผ้าชิ้นอะไร ยี่ห้อและรุ่นเท่าที่ดูได้จากโลโก้ ป้าย หรือดีไซน์ที่เห็นชัด ถ้าเป็นเสื้อสูท เบลเซอร์ หรือชุดสูททั้งชุด ให้ใช้ cat เป็น suit ถ้าเป็นกางเกงยีนส์ให้ใช้ jeans แต่แจ็กเก็ตยีนส์ให้ใช้ outer เสื้อเชิ้ตที่มีปกและกระดุมผ่าหน้าให้ใช้ shirt เนกไทให้ใช้ tie หมวกทุกแบบให้ใช้ hat เข็มขัดให้ใช้ belt ถ้าผู้ใช้พิมพ์ยี่ห้อหรือรุ่นมา ให้ใช้ตามนั้น อย่าแต่งข้อมูล ถ้าไม่แน่ใจให้ใส่ null
 ตอบเป็น JSON อย่างเดียว ภาษาไทย (ชื่อยี่ห้อและรุ่นเขียนตามต้นฉบับ) รูปแบบ:
-{"name":"ชื่อสั้น ๆ เช่น แจ็กเก็ตยีนส์ทรง Type 1","cat":"top|shirt|bottom|jeans|dress|outer|suit|tie|hat|belt|shoes|bag|acc|other","brand":"หรือ null","model":"หรือ null","color":"สี","material":"เนื้อผ้า หรือ null","style":"สไตล์ เช่น คลาสสิก ลำลอง workwear","details":"2-3 ประโยค บรรยายทรง จุดเด่น และแมทช์กับอะไรได้ดี","confidence":"สูง|กลาง|ต่ำ"}`;
+{"name":"ชื่อสั้น ๆ เช่น แจ็กเก็ตยีนส์ทรง Type 1","cat":"top|shirt|bottom|jeans|dress|outer|suit|tie|hat|belt|shoes|bag|acc|other","brand":"หรือ null","model":"หรือ null","color":"สี","material":"เนื้อผ้า หรือ null","style":"สไตล์ เช่น คลาสสิก ลำลอง workwear","details":"2-3 ประโยค บรรยายทรง จุดเด่น และแมทช์กับอะไรได้ดี","confidence":"สูง|กลาง|ต่ำ","price_seen":ตัวเลขราคาที่เห็นชัดในรูป เช่น ป้ายราคาหรือหน้าร้านค้าออนไลน์ ถ้าไม่เห็นใส่ null,"currency":"สกุลเงินของราคานั้น เช่น THB USD JPY หรือ null"}
+เรื่องราคา: ใส่เฉพาะเมื่อเห็นตัวเลขราคาในรูปชัด ๆ ห้ามเดาราคาจากยี่ห้อหรือรุ่น`;
 const S2 = v => (v == null || v === 'null') ? '' : String(v).trim();
 
 /* ---------------- Web lookup (Tavily keyless, optional TAVILY_API_KEY) ---------------- */
@@ -76,6 +77,15 @@ async function webSearch(env, query) {
 }
 const norm = s => String(s || '').toLowerCase().normalize('NFKD').replace(/[^\p{L}\p{N}]+/gu, ' ').trim();
 const mentions = (text, term) => { const t = norm(term); return !!t && (' ' + norm(text) + ' ').includes(' ' + t + ' '); };
+const GENERIC = new Set('t shirt tshirt tee top shirts pants jeans jacket dress shoes bag hat cap belt tie suit blazer the and with men women mens womens unisex size color colour black white navy ivory blue red green grey gray beige cream pink brown khaki olive yellow orange purple'.split(' '));
+// a model counts as named when most of its distinctive words appear in the page text
+function modelNamed(text, model) {
+  const toks = [...new Set(norm(model).split(' ').filter(w => w.length > 1 && !GENERIC.has(w)))];
+  if (!toks.length) return false;
+  const hay = ' ' + norm(text) + ' ';
+  const hits = toks.filter(w => hay.includes(' ' + w + ' ')).length;
+  return hits >= Math.max(1, Math.ceil(toks.length * 0.6));
+}
 async function verifyItem(env, it) {
   if (!S2(it.brand)) return { ok: false, reason: 'no_brand' };
   const query = [it.brand, it.model, CAT_EN[it.cat] || '', !it.model ? it.name : ''].filter(Boolean).join(' ').slice(0, 200);
@@ -94,23 +104,26 @@ ${list}`;
   const idx = (Array.isArray(r && r.sources) ? r.sources : []).map(n => parseInt(n, 10) - 1).filter(n => n >= 0 && n < results.length);
   const picked = [...new Set(idx)].map(i => results[i]);
   // honest check: a source counts only if its own text names the brand, and the model when one is recorded
-  const strong = picked.filter(s => mentions(s.title + ' ' + s.content, it.brand) && (!S2(it.model) || mentions(s.title + ' ' + s.content, it.model)));
+  const strong = picked.filter(s => mentions(s.title + ' ' + s.content, it.brand) && (!S2(it.model) || modelNamed(s.title + ' ' + s.content, it.model)));
+  console.log(JSON.stringify({ verify: it.id, query, found: results.length, titles: results.map(x => x.title.slice(0, 60)), ai_match: r && r.match, ai_sources: idx, strong: strong.length }));
   const verified = !!(r && r.match === true) && strong.length > 0 && !!S2(it.model);
   const ok = strong.length > 0; // details are kept only when a source really names this product
   const out = { verified, at: Date.now(), query, sources: strong.slice(0, 3).map(s => ({ title: s.title, url: s.url })),
-    model: ok ? S2(r && r.model).slice(0, 80) : '', material: ok ? S2(r && r.material).slice(0, 60) : '', original_price: ok ? S2(r && r.original_price).slice(0, 40) : '', summary: ok ? S2(r && r.summary).slice(0, 400) : '', matched: ok };
+    model: ok ? S2(r && r.model).slice(0, 80) : '', material: ok ? S2(r && r.material).slice(0, 60) : '', original_price: ok ? S2(r && r.original_price).slice(0, 40) : '', summary: ok ? S2(r && r.summary).slice(0, 400) : '', matched: ok, found: results.length,
+    candidates: ok ? [] : results.slice(0, 3).map(s => ({ title: s.title, url: s.url })) };
   it.verified = verified;
   it.web = out;
   if (verified && out.material && !it.material) it.material = out.material;
   return { ok: true, it, out };
 }
 function verifyText(it, out) {
-  const head = out.verified ? '✅ <b>ยืนยันกับเว็บแล้ว</b>' : out.matched ? '🟡 <b>เจอยี่ห้อนี้ในเว็บ แต่ยังยืนยันรุ่นไม่ได้</b>' : '⚪ <b>ยังไม่เจอข้อมูลที่ตรงกันในเว็บ</b>';
+  const head = out.verified ? '✅ <b>ยืนยันกับเว็บแล้ว</b>' : out.matched ? '🟡 <b>เจอยี่ห้อนี้ในเว็บ แต่ยังยืนยันรุ่นไม่ได้</b>' : `⚪ <b>ค้นสำเร็จ เจอ ${out.found || 0} ผล แต่ไม่มีหน้าไหนระบุยี่ห้อและรุ่นนี้ตรงกัน</b>`;
   const lines = [head, `${h(it.brand)} ${h(it.model || '')}`.trim()];
   if (out.summary) lines.push(h(out.summary));
   if (out.material) lines.push(`🧵 เนื้อผ้าตามเว็บ: ${h(out.material)}`);
   if (out.original_price) lines.push(`🏷️ ราคาตามเว็บ: ${h(out.original_price)}`);
   if (out.sources.length) lines.push('🔗 ที่มา:\n' + out.sources.map(s => `• <a href="${h(s.url).replace(/"/g, '&quot;')}">${h(s.title || s.url).slice(0, 80)}</a>`).join('\n'));
+  if (!out.matched && (out.candidates || []).length) lines.push('🔍 ผลที่เจอ (ยังไม่ยืนยัน):\n' + out.candidates.map(s => `• <a href="${h(s.url).replace(/"/g, '&quot;')}">${h(s.title || s.url).slice(0, 80)}</a>`).join('\n'));
   if (!out.verified && !it.model) lines.push('💡 พิมพ์ <code>รุ่น ...</code> ให้ก่อน แล้วกดค้นอีกครั้งจะยืนยันได้แม่นขึ้น');
   return lines.join('\n');
 }
@@ -153,7 +166,8 @@ function parseCaption(t, it) {
 function summary(it) {
   const lines = [
     `${CAT_ICON[it.cat] || '🏷️'} <b>${h(it.name)}</b>`,
-    `💰 ${it.price ? baht(it.price) : 'ยังไม่ใส่ราคา'}   📅 ${h(it.date)}`,
+    `💰 ${it.price ? baht(it.price) + ({ caption: ' (จากคำบรรยาย)', photo: ' (จากรูป)', chat: ' (พิมพ์แก้)' }[it.price_src] || '') : 'ยังไม่ใส่ราคา'}   📅 ${h(it.date)}`,
+    it.note && /ราคาในรูป/.test(it.note) ? `📝 ${h(it.note)}` : '',
     [it.brand && `ยี่ห้อ ${h(it.brand)}`, it.model && `รุ่น ${h(it.model)}`].filter(Boolean).join(' · '),
     [it.color && `สี ${h(it.color)}`, it.material && `ผ้า ${h(it.material)}`, it.style && h(it.style)].filter(Boolean).join(' · '),
     it.hand === 'used' ? `♻️ มือสอง สภาพ ${it.cond || 10}/10` : '✨ มือหนึ่ง',
@@ -205,7 +219,7 @@ async function onUpdate(env, u, origin) {
         if (!res.ok) { await say(env, chat, res.reason === 'no_brand' ? 'ต้องมียี่ห้อก่อนถึงจะค้นเว็บได้ พิมพ์ เช่น <code>ยี่ห้อ Uniqlo</code> แล้วกดค้นอีกครั้ง' : '⚪ ค้นเว็บแล้วไม่เจอผลที่เกี่ยวข้อง'); return; }
         await putRow(env, 'items', res.it);
         await say(env, chat, verifyText(res.it, res.out));
-      } catch (e) { await say(env, chat, /search_limited/.test(String(e)) ? '⏳ ค้นเว็บแบบฟรีครบโควตาชั่วคราว ลองใหม่อีกสักพัก' : '⚠️ ค้นเว็บไม่สำเร็จ ลองใหม่อีกครั้ง'); }
+      } catch (e) { console.log('verify error', String(e && e.message || e).slice(0, 300)); await say(env, chat, /search_limited/.test(String(e)) ? '⏳ ค้นเว็บแบบฟรีครบโควตาชั่วคราว ลองใหม่อีกสักพัก' : '⚠️ <b>ค้นไม่สำเร็จ</b> (บริการค้นเว็บไม่ตอบ) ลองใหม่อีกครั้ง'); }
       return;
     }
     if (k === 'c' && CATS[v]) it.cat = v;
@@ -232,6 +246,7 @@ async function onUpdate(env, u, origin) {
     if (!img || img.bytes.length > 1800000) { await say(env, chat, '⚠️ รับรูปนี้ไม่ได้ ลองส่งเป็นรูปปกติ (ไม่ใช่ไฟล์) อีกครั้งครับ'); return; }
     const it = { id: uid(), name: '', cat: 'other', brand: '', model: '', price: 0, date: todayTH(), store: '', color: '', material: '', style: '', note: '', ai: '', hand: 'new', cond: 10, verified: false, photo: '', created: Date.now(), via: 'telegram' };
     const rest = parseCaption(msg.caption, it);
+    if (it.price > 0) it.price_src = 'caption';
     it.photo = await savePhoto(env, img.bytes, img.mime);
     let aiNote = '';
     try {
@@ -239,6 +254,12 @@ async function onUpdate(env, u, origin) {
       const fill = (f, v, max = 60) => { v = S2(v); if (v && !it[f]) it[f] = v.slice(0, max); };
       fill('name', r.name, 80); fill('brand', r.brand); fill('model', r.model, 80); fill('color', r.color, 40); fill('material', r.material); fill('style', r.style);
       if (CATS[r.cat]) it.cat = r.cat;
+      const seen = parseFloat(String(r.price_seen ?? '').replace(/[^\d.]/g, ''));
+      if (!(it.price > 0) && seen > 0) {
+        const cur = S2(r.currency).toUpperCase();
+        if (!cur || cur === 'THB' || cur === '฿' || cur === 'บาท') { it.price = seen; it.price_src = 'photo'; }
+        else it.note = (it.note ? it.note + ' ' : '') + `ราคาในรูป ${seen} ${cur.slice(0, 6)} (ยังไม่แปลงเป็นบาท)`;
+      }
       const bm = [S2(r.brand), S2(r.model)].filter(Boolean).join(' ');
       it.ai = [S2(r.details), bm ? `ยี่ห้อ/รุ่นที่ AI คิดว่าเป็น: ${bm} (ความมั่นใจ${S2(r.confidence) || '-'})` : 'AI ระบุยี่ห้อ/รุ่นจากรูปไม่ได้'].filter(Boolean).join('\n').slice(0, 1200);
     } catch (e) { aiNote = '\n\n⚠️ AI อ่านรูปไม่สำเร็จ (อาจเกินโควตาฟรีวันนี้) บันทึกรูปไว้แล้ว แก้ข้อมูลเองได้'; }
@@ -257,6 +278,7 @@ async function onUpdate(env, u, origin) {
     const bm0 = it.brand + '|' + it.model;
     const rest = parseCaption(text, it);
     if (it.brand + '|' + it.model !== bm0) it.verified = false;
+    if (it.price !== JSON.parse(before).price) it.price_src = 'chat';
     if (JSON.stringify(it) === before) {
       if (rest) { it.note = (it.note ? it.note + ' ' : '') + rest.slice(0, 200); }
       else { await say(env, chat, HELP); return; }
@@ -348,7 +370,7 @@ async function api(req, env, url) {
       if (!res.ok) return json({ error: res.reason }, 400);
       await putRow(env, 'items', res.it);
       return json({ item: res.it });
-    } catch (e) { return json({ error: /search_limited/.test(String(e)) ? 'search_limited' : 'search_failed' }, 502); }
+    } catch (e) { console.log('verify error', String(e && e.message || e).slice(0, 300)); return json({ error: /search_limited/.test(String(e)) ? 'search_limited' : 'search_failed' }, 502); }
   }
   if (parts[1] === 'ai' && m === 'POST') {
     const { prompt, image } = await req.json();
