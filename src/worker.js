@@ -15,6 +15,27 @@ const CAT_ICON = { top: '👕', shirt: '👔', bottom: '🩳', jeans: '👖', dr
   phone: '📱', computer: '💻', tablet: '📲', camera: '📷', audio: '🎧', wearable: '⌚', appliance: '🔌', gadget: '🔋', eother: '🔧',
   home: '🏠', kitchen: '🍳', personal: '🧴', tools: '🛠️', sport: '⚽', books: '📚', gother: '📦' };
 const APP_NAME = 'แอปเก็บของ';
+// Income / expense (รายรับรายจ่าย). Items with a price count as expenses in the category 'items' unless a money entry is linked to them.
+const MONEY = {
+  expense: { name: 'รายจ่าย', icon: '💸', cats: { food: 'อาหาร/เครื่องดื่ม', transport: 'เดินทาง', shopping: 'ช้อปปิ้ง', bills: 'ค่าบ้าน/ค่าน้ำไฟ/บิล', health: 'สุขภาพ', fun: 'บันเทิง/ท่องเที่ยว', family: 'ครอบครัว/ให้คนอื่น', work: 'งาน/ธุรกิจ', xother: 'อื่น ๆ' } },
+  income: { name: 'รายรับ', icon: '💰', cats: { salary: 'เงินเดือน', sales: 'ขายของ/รายได้ธุรกิจ', bonus: 'โบนัส/ของขวัญ', refund: 'เงินคืน', invest: 'ดอกเบี้ย/ลงทุน', iother: 'อื่น ๆ' } },
+};
+const MCAT_ICON = { food: '🍜', transport: '🚗', shopping: '🛍️', bills: '🧾', health: '💊', fun: '🎬', family: '👪', work: '🗂️', xother: '📌', salary: '💼', sales: '🏷️', bonus: '🎁', refund: '↩️', invest: '📈', iother: '💰', items: '📦' };
+const MKW = [
+  ['bills', /ค่าไฟ|ค่าน้ำ|ค่าเน็ต|อินเทอร์เน็ต|ค่าโทร|ค่าเช่า|ค่าบ้าน|ค่าห้อง|ผ่อน|บิล|ประกัน|ค่าส่วนกลาง/i],
+  ['food', /กาแฟ|ข้าว|อาหาร|ก๋วยเตี๋ยว|ชานม|ขนม|เครื่องดื่ม|มื้อ|เบียร์|ส้มตำ|หมูกระทะ|ชาบู|บุฟเฟ่ต์|grab ?food|lineman|foodpanda|coffee|starbucks|cafe|คาเฟ่/i],
+  ['transport', /แท็กซี่|taxi|grab|bolt|รถไฟ|bts|mrt|น้ำมัน|ทางด่วน|จอดรถ|รถเมล์|วิน|เครื่องบิน|ตั๋ว|ค่ารถ/i],
+  ['health', /ยา|หมอ|โรงพยาบาล|คลินิก|ฟิตเนส|ทำฟัน|นวด/i],
+  ['fun', /หนัง|netflix|spotify|youtube|disney|เกม|เที่ยว|โรงแรม|คอนเสิร์ต/i],
+  ['shopping', /shopee|lazada|ช้อป|เซเว่น|7-?11|ห้าง|ตลาด|ซื้อ/i],
+  ['family', /แม่|พ่อ|ลูก|ให้|ทำบุญ|บริจาค/i],
+  ['salary', /เงินเดือน|salary/i], ['bonus', /โบนัส|ของขวัญ|อั่งเปา|รางวัล/i], ['refund', /คืนเงิน|เงินคืน|refund|cashback/i],
+  ['invest', /ดอกเบี้ย|ปันผล|หุ้น|กองทุน/i], ['sales', /ขาย|ลูกค้า|ค่าจ้าง|ค่าคอม|ค่าแรง/i],
+];
+const kwCat = (type, text) => { for (const [c, re] of MKW) if (MONEY[type].cats[c] && re.test(text || '')) return c; return ''; };
+const mOther = type => type === 'income' ? 'iother' : 'xother';
+const mcatName = e => MONEY[e.type].cats[e.cat] || 'อื่น ๆ';
+const bahtX = n => '฿' + (+n || 0).toLocaleString('en-US', { maximumFractionDigits: 2 });
 
 const json = (d, s = 200) => new Response(JSON.stringify(d), { status: s, headers: { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store' } });
 const rid = (n = 16) => [...crypto.getRandomValues(new Uint8Array(n))].map(b => b.toString(16).padStart(2, '0')).join('');
@@ -71,6 +92,14 @@ async function geminiJSON(env, prompt, image) {
   if (!txt) throw new Error('gemini_empty');
   return parseAI(txt);
 }
+// one small test call so we can see in D1 (kv gemini_probe) whether the Gemini key works; never stores the key
+async function probeGemini(env) {
+  if (!env.GEMINI_API_KEY) return;
+  let st = {}; try { st = JSON.parse(await kvGet(env, 'gemini_probe') || '{}'); } catch (e) {}
+  if (Date.now() - (st.at || 0) < (st.ok ? 24 * 3600e3 : 5 * 60e3)) return;
+  try { const r = await geminiJSON(env, 'ทดสอบการเชื่อมต่อ ตอบเป็น JSON อย่างเดียว: {"ok":true,"say":"สวัสดี"}', null); await kvSet(env, 'gemini_probe', JSON.stringify({ ok: !!(r && r.ok), at: Date.now(), say: S2(r && r.say).slice(0, 20) })); }
+  catch (e) { await kvSet(env, 'gemini_probe', JSON.stringify({ ok: false, at: Date.now(), err: String(e && e.message || e).slice(0, 60) })); }
+}
 async function gemmaJSON(env, prompt, image) {
   const content = [{ type: 'text', text: prompt }];
   if (image) content.push({ type: 'image_url', image_url: { url: `data:${image.mime};base64,${b64(image.bytes)}` } });
@@ -85,22 +114,24 @@ async function gemmaJSON(env, prompt, image) {
 // Gemini first when its key is set; any Gemini error falls back to Workers AI Gemma so nothing breaks.
 async function aiJSON(env, prompt, image) {
   if (env.GEMINI_API_KEY) {
-    try { return await geminiJSON(env, prompt, image); }
-    catch (e) { console.log('gemini fallback', String(e && e.message || e).slice(0, 80)); }
+    try { const r = await geminiJSON(env, prompt, image); await kvSet(env, 'ai_last', JSON.stringify({ by: 'gemini', at: Date.now() })); return r; }
+    catch (e) { const m = String(e && e.message || e).slice(0, 60); console.log('gemini fallback', m); await kvSet(env, 'ai_last', JSON.stringify({ by: 'gemma', at: Date.now(), gemini_error: m })).catch(() => {}); }
   }
   return gemmaJSON(env, prompt, image);
 }
 const CAT_LIST = Object.entries(GROUPS).map(([g, v]) => `- กลุ่ม ${g} (${v.name}): ` + Object.entries(v.cats).map(([c, n]) => `${c}=${n}`).join(', ')).join('\n');
 const IDENTIFY = hint => `คุณเป็นผู้ช่วยจัดคลังของส่วนตัว ดูรูปสิ่งของที่แนบมา 1 รูป
 ข้อความที่ผู้ใช้พิมพ์มากับรูป: "${hint || ''}"
-งาน: ระบุว่าเป็นของชิ้นอะไร อยู่กลุ่มไหน หมวดไหน ยี่ห้อและรุ่นเท่าที่ดูได้จากโลโก้ ป้าย หรือดีไซน์ที่เห็นชัด ถ้าผู้ใช้พิมพ์ยี่ห้อหรือรุ่นมา ให้ใช้ตามนั้น อย่าแต่งข้อมูล ถ้าไม่แน่ใจให้ใส่ null
+ขั้นแรก ดูว่ารูปเป็นสลิปโอนเงินหรือหลักฐานการชำระเงินจากแอปธนาคาร/e-wallet (kind=slip) หรือเป็นสิ่งของที่จะเก็บ (kind=item) ถ้าไม่แน่ใจใช้ kind=unsure
+งานเมื่อเป็นสิ่งของ: ระบุว่าเป็นของชิ้นอะไร อยู่กลุ่มไหน หมวดไหน ยี่ห้อและรุ่นเท่าที่ดูได้จากโลโก้ ป้าย หรือดีไซน์ที่เห็นชัด ถ้าผู้ใช้พิมพ์ยี่ห้อหรือรุ่นมา ให้ใช้ตามนั้น อย่าแต่งข้อมูล ถ้าไม่แน่ใจให้ใส่ null
 กลุ่มและหมวด (ใช้รหัสภาษาอังกฤษ):
 ${CAT_LIST}
 หลักเลือกกลุ่ม: เสื้อผ้า รองเท้า กระเป๋า เครื่องประดับ ใช้ clothes / ของที่ใช้ไฟฟ้าหรือแบตเตอรี่ รวมสายชาร์จ เคส อุปกรณ์เสริมของอุปกรณ์ไฟฟ้า ใช้ elec / ของอื่นทั้งหมด ใช้ goods
 หลักเลือกหมวดเสื้อผ้า: เสื้อสูท เบลเซอร์ หรือชุดสูททั้งชุด ใช้ suit กางเกงยีนส์ใช้ jeans แต่แจ็กเก็ตยีนส์ใช้ outer เสื้อเชิ้ตที่มีปกและกระดุมผ่าหน้าใช้ shirt เนกไทใช้ tie หมวกทุกแบบใช้ hat เข็มขัดใช้ belt นาฬิกาอัจฉริยะใช้ wearable ส่วนนาฬิกาธรรมดาใช้ acc
 ตอบเป็น JSON อย่างเดียว ภาษาไทย (ชื่อยี่ห้อและรุ่นเขียนตามต้นฉบับ) รูปแบบ:
-{"name":"ชื่อสั้น ๆ เช่น แจ็กเก็ตยีนส์ทรง Type 1 หรือ iPhone 15 Pro สีดำ","group":"clothes|elec|goods","cat":"รหัสหมวดจากรายการด้านบน","brand":"หรือ null","model":"หรือ null","color":"สี","material":"เนื้อผ้า (เฉพาะเสื้อผ้า) หรือ null","style":"สไตล์ (เฉพาะเสื้อผ้า) หรือ null","serial_seen":"หมายเลขซีเรียลถ้าเห็นชัดบนป้าย กล่อง หรือหน้าจอ ไม่งั้น null","details":"2-3 ประโยค บรรยายรูปทรง จุดเด่น และการใช้งาน","confidence":"สูง|กลาง|ต่ำ","price_seen":ตัวเลขราคาที่เห็นชัดในรูป เช่น ป้ายราคาหรือหน้าร้านค้าออนไลน์ ถ้าไม่เห็นใส่ null,"currency":"สกุลเงินของราคานั้น เช่น THB USD JPY หรือ null"}
-เรื่องราคา: ใส่เฉพาะเมื่อเห็นตัวเลขราคาในรูปชัด ๆ ห้ามเดาราคาจากยี่ห้อหรือรุ่น`;
+{"kind":"item|slip|unsure","name":"ชื่อสั้น ๆ เช่น แจ็กเก็ตยีนส์ทรง Type 1 หรือ iPhone 15 Pro สีดำ","group":"clothes|elec|goods","cat":"รหัสหมวดจากรายการด้านบน","brand":"หรือ null","model":"หรือ null","color":"สี","material":"เนื้อผ้า (เฉพาะเสื้อผ้า) หรือ null","style":"สไตล์ (เฉพาะเสื้อผ้า) หรือ null","serial_seen":"หมายเลขซีเรียลถ้าเห็นชัดบนป้าย กล่อง หรือหน้าจอ ไม่งั้น null","details":"2-3 ประโยค บรรยายรูปทรง จุดเด่น และการใช้งาน","confidence":"สูง|กลาง|ต่ำ","price_seen":ตัวเลขราคาที่เห็นชัดในรูป เช่น ป้ายราคาหรือหน้าร้านค้าออนไลน์ ถ้าไม่เห็นใส่ null,"currency":"สกุลเงินของราคานั้น เช่น THB USD JPY หรือ null","amount":ยอดเงินในสลิปเป็นตัวเลข หรือ null,"slip_date":"วันที่ในสลิปแบบ ค.ศ. YYYY-MM-DD (สลิปไทยมักเป็น พ.ศ. ให้ลบ 543) หรือ null","slip_time":"HH:MM หรือ null","payee":"ชื่อผู้รับเงิน หรือ null","payer":"ชื่อผู้โอน หรือ null","bank":"ธนาคารหรือแอปที่ออกสลิป หรือ null","ref":"เลขที่รายการ/เลขอ้างอิง หรือ null","direction":"out ถ้าเป็นการจ่ายหรือโอนออก in ถ้าเป็นเงินเข้า","money_cat":"ถ้าเป็นสลิปจ่ายเงิน เลือกหนึ่งรหัส: ${Object.keys(MONEY.expense.cats).join('|')}"}
+เรื่องราคา: ใส่เฉพาะเมื่อเห็นตัวเลขราคาในรูปชัด ๆ ห้ามเดาราคาจากยี่ห้อหรือรุ่น
+เรื่องสลิป: ถ้าเป็นสิ่งของให้ช่องของสลิปเป็น null ถ้าเป็นสลิปให้ช่องของสิ่งของเป็น null ถ้าไม่แน่ใจให้กรอกทั้งสองแบบ ห้ามใส่เลขบัญชี เลขพร้อมเพย์ หรือเบอร์โทรในช่องใดเลย แม้จะถูกปิดบางส่วน`;
 const S2 = v => (v == null || v === 'null') ? '' : String(v).trim();
 
 /* ---------------- Web lookup (Tavily keyless, optional TAVILY_API_KEY) ---------------- */
@@ -227,6 +258,9 @@ const HELP = `วิธีใช้ 👇
 📸 ส่งรูปของ 1 รูป (เสื้อผ้า อุปกรณ์ไฟฟ้า หรือของใช้ทั่วไป) พิมพ์คำบรรยายรูปได้ เช่น <code>590 Uniqlo มือสอง สภาพ 8</code>
 ✏️ หลังบันทึก พิมพ์แก้ชิ้นล่าสุดได้ เช่น <code>590</code> · <code>ยี่ห้อ Levi's</code> · <code>รุ่น 501</code> · <code>สี น้ำเงิน</code> · <code>ร้าน ตลาดนัด</code> · <code>ชื่อ ยีนส์ตัวโปรด</code> · <code>มือสอง 8</code>
 🔌 อุปกรณ์ไฟฟ้าใส่เพิ่มได้ <code>ซีเรียล ABC123</code> · <code>ประกัน 2027-06-30</code>
+💸 จดรายจ่าย พิมพ์ เช่น <code>กาแฟ 60</code> · รายรับ <code>รับ เงินเดือน 30000</code>
+🧾 ส่งรูปสลิปโอนเงิน บอตอ่านยอด วันที่ และผู้รับ แล้วบันทึกเป็นรายจ่าย
+📊 /money สรุปรายรับรายจ่ายเดือนนี้
 🌐 /web เปิดหน้าแอปเก็บของ
 ❓ /help ดูวิธีใช้`;
 
@@ -250,6 +284,27 @@ async function onUpdate(env, u, origin) {
 
   if (cb) {
     const [k, id, v] = (cb.data || '').split(':');
+    if (/^m[cdtl]$/.test(k)) { await onMoneyCallback(env, cb, chat, k, id, v); return; }
+    if (k === 'x') {
+      const t = await kvGet(env, 'askt:' + chat);
+      await tg(env, 'answerCallbackQuery', { callback_query_id: cb.id });
+      await tg(env, 'editMessageReplyMarkup', { chat_id: chat, message_id: cb.message.message_id, reply_markup: { inline_keyboard: [] } });
+      if (!t) { await say(env, chat, 'ข้อความนั้นหมดอายุแล้ว พิมพ์ใหม่อีกครั้งครับ'); return; }
+      await env.DB.prepare('DELETE FROM kv WHERE k=?').bind('askt:' + chat).run();
+      if (id === 'm') { const mp = parseMoney(t); if (mp) await saveMoneyText(env, chat, mp); }
+      else await editItem(env, chat, t, await env.DB.prepare('SELECT item_id, created FROM pending WHERE chat_id=?').bind(String(chat)).first());
+      return;
+    }
+    if (k === 'p') {
+      const raw = await kvGet(env, 'askp:' + id);
+      await tg(env, 'answerCallbackQuery', { callback_query_id: cb.id });
+      await tg(env, 'editMessageReplyMarkup', { chat_id: chat, message_id: cb.message.message_id, reply_markup: { inline_keyboard: [] } });
+      if (!raw) { await say(env, chat, 'รูปนั้นบันทึกไปแล้ว หรือหมดอายุแล้วครับ'); return; }
+      await env.DB.prepare('DELETE FROM kv WHERE k=?').bind('askp:' + id).run();
+      const a = JSON.parse(raw);
+      if (v === 'slip') await saveSlip(env, chat, a.r, a.photo, a.caption); else await saveItem(env, chat, a.photo, a.r, a.caption);
+      return;
+    }
     const it = await getItem(env, id);
     if (!it) { await tg(env, 'answerCallbackQuery', { callback_query_id: cb.id, text: 'ไม่พบชิ้นนี้แล้ว' }); return; }
     if (k === 'd') {
@@ -279,6 +334,7 @@ async function onUpdate(env, u, origin) {
 
   const text = (msg.text || '').trim();
   if (/^\/start|^\/help/.test(text)) { await say(env, chat, HELP); return; }
+  if (/^\/money|^\/สรุป/.test(text)) { await say(env, chat, await moneyMonth(env, todayTH().slice(0, 7))); return; }
   if (/^\/web|^\/key/.test(text)) { await say(env, chat, `🔗 <a href="${await pageLink(env, origin)}">เปิดหน้าแอปเก็บของ</a>\nลิงก์นี้มีรหัสส่วนตัว อย่าส่งต่อ`); return; }
 
   let fileId = null;
@@ -291,65 +347,226 @@ async function onUpdate(env, u, origin) {
     await tg(env, 'sendChatAction', { chat_id: chat, action: 'typing' });
     const img = await tgFile(env, fileId);
     if (!img || img.bytes.length > 1800000) { await say(env, chat, '⚠️ รับรูปนี้ไม่ได้ ลองส่งเป็นรูปปกติ (ไม่ใช่ไฟล์) อีกครั้งครับ'); return; }
-    const it = { id: uid(), name: '', group: 'clothes', cat: 'other', brand: '', model: '', price: 0, date: todayTH(), store: '', color: '', material: '', style: '', note: '', ai: '', hand: 'new', cond: 10, verified: false, photo: '', created: Date.now(), via: 'telegram' };
-    const rest = parseCaption(msg.caption, it);
-    if (it.price > 0) it.price_src = 'caption';
-    it.photo = await savePhoto(env, img.bytes, img.mime);
-    let aiNote = '';
-    try {
-      const r = await aiJSON(env, IDENTIFY(msg.caption), img);
-      const fill = (f, v, max = 60) => { v = S2(v); if (v && !it[f]) it[f] = v.slice(0, max); };
-      if (CATS[r.cat]) { it.cat = r.cat; it.group = GROUP_OF[r.cat]; }
-      else if (GROUPS[r.group]) { it.group = r.group; it.cat = lastCat(r.group); }
-      fill('name', r.name, 80); fill('brand', r.brand); fill('model', r.model, 80); fill('color', r.color, 40);
-      if (it.group === 'clothes') { fill('material', r.material); fill('style', r.style); }
-      if (it.group === 'elec') fill('serial', r.serial_seen, 60);
-      const seen = parseFloat(String(r.price_seen ?? '').replace(/[^\d.]/g, ''));
-      if (!(it.price > 0) && seen > 0) {
-        const cur = S2(r.currency).toUpperCase();
-        if (!cur || cur === 'THB' || cur === '฿' || cur === 'บาท') { it.price = seen; it.price_src = 'photo'; }
-        else it.note = (it.note ? it.note + ' ' : '') + `ราคาในรูป ${seen} ${cur.slice(0, 6)} (ยังไม่แปลงเป็นบาท)`;
-      }
-      const bm = [S2(r.brand), S2(r.model)].filter(Boolean).join(' ');
-      it.ai = [S2(r.details), bm ? `ยี่ห้อ/รุ่นที่ AI คิดว่าเป็น: ${bm} (ความมั่นใจ${S2(r.confidence) || '-'})` : 'AI ระบุยี่ห้อ/รุ่นจากรูปไม่ได้'].filter(Boolean).join('\n').slice(0, 1200);
-    } catch (e) { aiNote = '\n\n⚠️ AI อ่านรูปไม่สำเร็จ (อาจเกินโควตาฟรีวันนี้) บันทึกรูปไว้แล้ว แก้ข้อมูลเองได้'; }
-    if (!it.name) it.name = rest || 'ของใหม่';
-    await putRow(env, 'items', it);
-    await env.DB.prepare('INSERT INTO pending(chat_id,item_id,created) VALUES(?,?,?) ON CONFLICT(chat_id) DO UPDATE SET item_id=excluded.item_id,created=excluded.created').bind(String(chat), it.id, Date.now()).run();
-    await say(env, chat, `✅ บันทึกแล้ว\n\n${summary(it)}${it.ai ? `\n\n🤖 <i>AI คาดเดา ยังไม่ได้ยืนยันกับเว็บ</i>` : ''}${aiNote}\n\n✏️ พิมพ์แก้ได้ เช่น <code>590</code> หรือ <code>ยี่ห้อ Uniqlo</code>`, { reply_markup: itemKeyboard(it) });
+    const photo = await savePhoto(env, img.bytes, img.mime);
+    let r = null, aiNote = '';
+    try { r = await aiJSON(env, IDENTIFY(msg.caption), img); if (!r || typeof r !== 'object') r = null; }
+    catch (e) { aiNote = '\n\n⚠️ AI อ่านรูปไม่สำเร็จ (อาจเกินโควตาฟรีวันนี้) บันทึกรูปไว้แล้ว แก้ข้อมูลเองได้'; }
+    const kind = r ? S2(r.kind).toLowerCase() : '';
+    if (r && (kind === 'slip' || (kind === 'unsure' && /สลิป|slip|โอน/i.test(msg.caption || '')))) { await saveSlip(env, chat, r, photo, msg.caption); return; }
+    if (r && kind === 'unsure') {
+      const pid = rid(6);
+      await kvSet(env, 'askp:' + pid, JSON.stringify({ photo, r, caption: msg.caption || '' }));
+      await say(env, chat, '🤔 รูปนี้เป็นสลิปโอนเงิน หรือเป็นของที่จะเก็บเข้าคลัง?', { reply_markup: { inline_keyboard: [[{ text: '🧾 สลิป บันทึกรายจ่าย', callback_data: `p:${pid}:slip` }, { text: '📦 ของเข้าคลัง', callback_data: `p:${pid}:item` }]] } });
+      return;
+    }
+    await saveItem(env, chat, photo, r, msg.caption, aiNote);
     return;
   }
 
   if (text) {
-    const p = await env.DB.prepare('SELECT item_id FROM pending WHERE chat_id=?').bind(String(chat)).first();
-    const it = p && await getItem(env, p.item_id);
-    if (!it) { await say(env, chat, HELP); return; }
-    const before = JSON.stringify(it);
-    const bm0 = it.brand + '|' + it.model;
-    const rest = parseCaption(text, it);
-    if (it.brand + '|' + it.model !== bm0) it.verified = false;
-    if (it.price !== JSON.parse(before).price) it.price_src = 'chat';
-    if (JSON.stringify(it) === before) {
-      if (rest) { it.note = (it.note ? it.note + ' ' : '') + rest.slice(0, 200); }
-      else { await say(env, chat, HELP); return; }
+    const p = await env.DB.prepare('SELECT item_id, created FROM pending WHERE chat_id=?').bind(String(chat)).first();
+    const mp = parseMoney(text);
+    const isItemEdit = ITEM_LABEL.test(text);
+    if (mp && !isItemEdit) {
+      const pend = p && String(p.item_id);
+      const recentItem = pend && !pend.startsWith('mo_') && Date.now() - p.created < 10 * 60e3;
+      if (!mp.note && !mp.explicit && pend) {
+        if (pend.startsWith('mo_')) { await editMoney(env, chat, pend, { amount: mp.amount }); return; }
+        await editItem(env, chat, text, p); return;
+      }
+      if (mp.explicit || !recentItem) { await saveMoneyText(env, chat, mp); return; }
+      await kvSet(env, 'askt:' + chat, text.slice(0, 300));
+      await say(env, chat, `ข้อความนี้จะให้ทำอะไรครับ\n<code>${h(text.slice(0, 100))}</code>`, { reply_markup: { inline_keyboard: [[{ text: `💸 จดรายจ่าย ${bahtX(mp.amount)}`, callback_data: 'x:m:0' }, { text: '✏️ แก้ของชิ้นล่าสุด', callback_data: 'x:e:0' }]] } });
+      return;
     }
-    await putRow(env, 'items', it);
-    await say(env, chat, `✏️ แก้แล้ว\n\n${summary(it)}`, { reply_markup: itemKeyboard(it) });
+    if (p && String(p.item_id).startsWith('mo_') && !isItemEdit) { await editMoney(env, chat, p.item_id, { note: text.slice(0, 120) }); return; }
+    await editItem(env, chat, text, p);
     return;
   }
   await say(env, chat, HELP);
 }
 
+async function setPending(env, chat, id) { await env.DB.prepare('INSERT INTO pending(chat_id,item_id,created) VALUES(?,?,?) ON CONFLICT(chat_id) DO UPDATE SET item_id=excluded.item_id,created=excluded.created').bind(String(chat), id, Date.now()).run(); }
+
+async function saveItem(env, chat, photo, r, caption, aiNote = '') {
+  const it = { id: uid(), name: '', group: 'clothes', cat: 'other', brand: '', model: '', price: 0, date: todayTH(), store: '', color: '', material: '', style: '', note: '', ai: '', hand: 'new', cond: 10, verified: false, photo, created: Date.now(), via: 'telegram' };
+  const rest = parseCaption(caption, it);
+  if (it.price > 0) it.price_src = 'caption';
+  if (r) {
+    const fill = (f, v, max = 60) => { v = S2(v); if (v && !it[f]) it[f] = v.slice(0, max); };
+    if (CATS[r.cat]) { it.cat = r.cat; it.group = GROUP_OF[r.cat]; }
+    else if (GROUPS[r.group]) { it.group = r.group; it.cat = lastCat(r.group); }
+    fill('name', r.name, 80); fill('brand', r.brand); fill('model', r.model, 80); fill('color', r.color, 40);
+    if (it.group === 'clothes') { fill('material', r.material); fill('style', r.style); }
+    if (it.group === 'elec') fill('serial', r.serial_seen, 60);
+    const seen = parseFloat(String(r.price_seen ?? '').replace(/[^\d.]/g, ''));
+    if (!(it.price > 0) && seen > 0) {
+      const cur = S2(r.currency).toUpperCase();
+      if (!cur || cur === 'THB' || cur === '฿' || cur === 'บาท') { it.price = seen; it.price_src = 'photo'; }
+      else it.note = (it.note ? it.note + ' ' : '') + `ราคาในรูป ${seen} ${cur.slice(0, 6)} (ยังไม่แปลงเป็นบาท)`;
+    }
+    const bm = [S2(r.brand), S2(r.model)].filter(Boolean).join(' ');
+    it.ai = [S2(r.details), bm ? `ยี่ห้อ/รุ่นที่ AI คิดว่าเป็น: ${bm} (ความมั่นใจ${S2(r.confidence) || '-'})` : 'AI ระบุยี่ห้อ/รุ่นจากรูปไม่ได้'].filter(Boolean).join('\n').slice(0, 1200);
+  }
+  if (!it.name) it.name = rest || 'ของใหม่';
+  await putRow(env, 'items', it);
+  await setPending(env, chat, it.id);
+  await say(env, chat, `✅ บันทึกแล้ว\n\n${summary(it)}${it.ai ? `\n\n🤖 <i>AI คาดเดา ยังไม่ได้ยืนยันกับเว็บ</i>` : ''}${aiNote}\n\n✏️ พิมพ์แก้ได้ เช่น <code>590</code> หรือ <code>ยี่ห้อ Uniqlo</code>`, { reply_markup: itemKeyboard(it) });
+}
+
+async function editItem(env, chat, text, p) {
+  const it = p && !String(p.item_id).startsWith('mo_') && await getItem(env, p.item_id);
+  if (!it) { await say(env, chat, HELP); return; }
+  const before = JSON.stringify(it);
+  const bm0 = it.brand + '|' + it.model;
+  const rest = parseCaption(text, it);
+  if (it.brand + '|' + it.model !== bm0) it.verified = false;
+  if (it.price !== JSON.parse(before).price) it.price_src = 'chat';
+  if (JSON.stringify(it) === before) {
+    if (rest) { it.note = (it.note ? it.note + ' ' : '') + rest.slice(0, 200); }
+    else { await say(env, chat, HELP); return; }
+  }
+  await putRow(env, 'items', it);
+  await say(env, chat, `✏️ แก้แล้ว\n\n${summary(it)}`, { reply_markup: itemKeyboard(it) });
+}
+
+/* ---------------- Income / expense ---------------- */
+const ITEM_LABEL = /^(?:ยี่ห้อ|แบรนด์|รุ่น|สี\s|ร้าน|ชื่อ|ผ้า|โน้ต|ซีเรียล|serial|s\/n|ประกัน|มือ|สภาพ|ราคา|used|second)/i;
+function parseMoney(t) {
+  t = String(t || '').trim(); if (!t || t.startsWith('/')) return null;
+  let type = null, date = '';
+  const pre = /^(รายรับ|รับเงิน|รับ|ได้เงิน|\+|รายจ่าย|จ่ายเงิน|จ่าย|-)(?=\s|\d|฿)\s*/.exec(t);
+  if (pre) { type = /รับ|ได้เงิน|\+/.test(pre[1]) ? 'income' : 'expense'; t = t.slice(pre[0].length); }
+  const d = /(\d{4}-\d{2}-\d{2})/.exec(t); if (d) { date = d[1]; t = t.replace(d[0], ' '); }
+  if (/เมื่อวาน/.test(t)) { date = new Date(Date.now() + 7 * 3600e3 - 864e5).toISOString().slice(0, 10); t = t.replace('เมื่อวาน', ' '); }
+  // amount = the number marked with บาท/฿, otherwise the last number in the line ("กาแฟ 2 แก้ว 120" → 120)
+  const all = [...t.matchAll(/(฿\s*)?(\d[\d,]*(?:\.\d+)?)\s*(บาท|฿|thb)?/gi)];
+  if (!all.length) return null;
+  const m = all.find(x => x[1] || x[3]) || all[all.length - 1];
+  const amount = parseFloat(m[2].replace(/,/g, ''));
+  if (!(amount > 0) || amount > 1e8) return null;
+  const note = (t.slice(0, m.index) + ' ' + t.slice(m.index + m[0].length)).replace(/\s+/g, ' ').trim().slice(0, 120);
+  return { type, amount, date, note, explicit: !!pre };
+}
+const noAcct = s => String(s || '').replace(/[xX*•\d][xX*•\d\- ]{5,}[xX*•\d]/g, ' ').replace(/\s+/g, ' ').trim();
+function normDate(v) {
+  const m = /(\d{4})-(\d{1,2})-(\d{1,2})/.exec(S2(v)); if (!m) return '';
+  let y = +m[1]; if (y > 2400) y -= 543;
+  const ds = `${y}-${String(+m[2]).padStart(2, '0')}-${String(+m[3]).padStart(2, '0')}`;
+  const t = Date.parse(ds + 'T00:00:00Z'); if (!t || Math.abs(t - Date.now()) > 400 * 864e5) return '';
+  return ds;
+}
+function moneySummary(e) {
+  return [
+    `${MONEY[e.type].icon} <b>${MONEY[e.type].name} ${e.amount ? bahtX(e.amount) : '(ยังไม่มียอด)'}</b>`,
+    `${MCAT_ICON[e.cat] || '📌'} ${h(mcatName(e))}${e.note ? ' · ' + h(e.note) : ''}`,
+    `📅 ${h(e.date)}${e.time ? ' ' + h(e.time) : ''}`,
+    e.payee ? `👤 ${e.type === 'income' ? 'ผู้โอน' : 'ผู้รับ'} ${h(e.payee)}` : '',
+    [e.bank && `🏦 ${h(e.bank)}`, e.ref && `เลขอ้างอิง ${h(e.ref)}`].filter(Boolean).join(' · '),
+    e.photo ? '🧾 เก็บรูปสลิปไว้แล้ว' : '',
+    e.item_id ? '🔗 ผูกกับของในคลังแล้ว (ไม่นับซ้ำ)' : '',
+  ].filter(Boolean).join('\n');
+}
+function moneyKeyboard(e, link) {
+  const cats = Object.keys(MONEY[e.type].cats).map(c => ({ text: (e.cat === c ? '✅ ' : '') + MCAT_ICON[c] + ' ' + MONEY[e.type].cats[c].split('/')[0], callback_data: `mc:${e.id}:${c}` }));
+  const rows = Array.from({ length: Math.ceil(cats.length / 3) }, (_, i) => cats.slice(i * 3, i * 3 + 3));
+  if (link) rows.push([{ text: `🔗 นี่คือค่า ${link.name.slice(0, 24)}`, callback_data: `ml:${e.id}:${link.id}` }]);
+  rows.push([{ text: e.type === 'income' ? '💸 เปลี่ยนเป็นรายจ่าย' : '💰 เปลี่ยนเป็นรายรับ', callback_data: `mt:${e.id}:0` }, { text: '🗑 ลบรายการนี้', callback_data: `md:${e.id}:0` }]);
+  return { inline_keyboard: rows };
+}
+async function getMoney(env, id) { const r = await env.DB.prepare('SELECT data FROM money WHERE id=?').bind(id).first(); return r ? JSON.parse(r.data) : null; }
+async function aiCat(env, type, note) {
+  if (!note) return '';
+  try {
+    const r = await aiJSON(env, `จัดหมวดรายการ${MONEY[type].name}นี้: "${note.slice(0, 120)}"\nเลือกหนึ่งรหัสจาก: ${Object.entries(MONEY[type].cats).map(([c, n]) => `${c}=${n}`).join(', ')}\nตอบเป็น JSON อย่างเดียว: {"cat":"รหัส"}`, null);
+    return r && MONEY[type].cats[r.cat] ? r.cat : '';
+  } catch (e) { return ''; }
+}
+async function linkCandidate(env, e) {
+  if (!(e.amount > 0) || e.type !== 'expense') return null;
+  const rows = await env.DB.prepare("SELECT data FROM items WHERE json_extract(data,'$.price')=? ORDER BY updated DESC LIMIT 3").bind(e.amount).all();
+  for (const r of rows.results || []) {
+    const it = JSON.parse(r.data);
+    if (Date.now() - (it.created || 0) > 14 * 864e5) continue;
+    const used = await env.DB.prepare("SELECT id FROM money WHERE json_extract(data,'$.item_id')=?").bind(it.id).first();
+    if (!used) return { id: it.id, name: it.name || 'ของ' };
+  }
+  return null;
+}
+async function sayMoney(env, chat, e, head) {
+  await setPending(env, chat, e.id);
+  const link = e.item_id ? null : await linkCandidate(env, e);
+  await say(env, chat, `${head}\n\n${moneySummary(e)}\n\n✏️ พิมพ์ตัวเลขเพื่อแก้ยอด หรือพิมพ์ข้อความเพื่อใส่โน้ต`, { reply_markup: moneyKeyboard(e, link) });
+}
+async function saveMoneyText(env, chat, mp) {
+  const type = mp.type || 'expense';
+  const e = { id: 'mo_' + uid(), type, amount: mp.amount, cat: '', note: mp.note, date: mp.date || todayTH(), time: '', payee: '', bank: '', ref: '', photo: '', item_id: '', via: 'telegram', created: Date.now() };
+  e.cat = kwCat(type, e.note) || await aiCat(env, type, e.note) || mOther(type);
+  await putRow(env, 'money', e);
+  await sayMoney(env, chat, e, `✅ จด${MONEY[type].name}แล้ว`);
+}
+async function saveSlip(env, chat, r, photo, caption) {
+  const amt = parseFloat(String(r.amount ?? '').replace(/[^\d.]/g, ''));
+  const type = S2(r.direction).toLowerCase() === 'in' ? 'income' : 'expense';
+  const note = String(caption || '').replace(/สลิป|slip/gi, ' ').replace(/\s+/g, ' ').trim().slice(0, 120);
+  const e = { id: 'mo_' + uid(), type, amount: amt > 0 && amt < 1e8 ? amt : 0, cat: '', note, date: normDate(r.slip_date) || todayTH(), time: /^\d{1,2}:\d{2}$/.test(S2(r.slip_time)) ? S2(r.slip_time) : '',
+    payee: noAcct(type === 'income' ? S2(r.payer) : S2(r.payee)).slice(0, 80), bank: noAcct(S2(r.bank)).slice(0, 40), ref: S2(r.ref).replace(/[^\w\-]/g, '').slice(0, 40), photo, item_id: '', slip: true, via: 'telegram', created: Date.now() };
+  e.cat = (type === 'expense' && MONEY.expense.cats[S2(r.money_cat)] ? S2(r.money_cat) : '') || kwCat(type, note + ' ' + e.payee) || mOther(type);
+  await putRow(env, 'money', e);
+  await sayMoney(env, chat, e, e.amount ? `🧾 อ่านสลิปแล้ว บันทึกเป็น${MONEY[type].name}` : '🧾 เก็บสลิปแล้ว แต่อ่านยอดเงินไม่ได้ พิมพ์ยอดเพื่อใส่ได้เลย');
+}
+async function editMoney(env, chat, id, patch) {
+  const e = await getMoney(env, id);
+  if (!e) { await say(env, chat, HELP); return; }
+  if (patch.amount) e.amount = patch.amount;
+  if (patch.note) e.note = (e.note ? e.note + ' ' : '') + patch.note;
+  if (patch.note && /^(xother|iother)$/.test(e.cat)) e.cat = kwCat(e.type, e.note) || e.cat;
+  await putRow(env, 'money', e);
+  await sayMoney(env, chat, e, '✏️ แก้แล้ว');
+}
+async function moneyMonth(env, ym) {
+  const [a, b] = await env.DB.batch([
+    env.DB.prepare("SELECT data FROM money WHERE substr(json_extract(data,'$.date'),1,7)=?").bind(ym),
+    env.DB.prepare("SELECT data FROM items WHERE substr(json_extract(data,'$.date'),1,7)=? AND json_extract(data,'$.price')>0").bind(ym)]);
+  const ms = a.results.map(r => JSON.parse(r.data));
+  const linked = new Set((await env.DB.prepare("SELECT json_extract(data,'$.item_id') i FROM money WHERE json_extract(data,'$.item_id')<>''").all()).results.map(r => r.i));
+  const items = b.results.map(r => JSON.parse(r.data)).filter(i => !linked.has(i.id));
+  const inc = ms.filter(e => e.type === 'income').reduce((s, e) => s + (+e.amount || 0), 0);
+  const by = {};
+  for (const e of ms.filter(e => e.type === 'expense')) by[e.cat] = (by[e.cat] || 0) + (+e.amount || 0);
+  const itemSum = items.reduce((s, i) => s + (+i.price || 0), 0); if (itemSum) by.items = itemSum;
+  const exp = Object.values(by).reduce((s, v) => s + v, 0);
+  const top = Object.entries(by).sort((x, y) => y[1] - x[1]).slice(0, 6).map(([c, v]) => `${MCAT_ICON[c] || '📌'} ${c === 'items' ? 'ซื้อของเข้าคลัง' : (MONEY.expense.cats[c] || 'อื่น ๆ')} ${bahtX(v)}`);
+  return `📊 <b>รายรับรายจ่าย ${ym}</b>\n💰 รายรับ ${bahtX(inc)}\n💸 รายจ่าย ${bahtX(exp)}\n${inc - exp >= 0 ? '🟢' : '🔴'} คงเหลือ ${bahtX(inc - exp)}${top.length ? '\n\nรายจ่ายตามหมวด\n' + top.join('\n') : ''}`;
+}
+async function onMoneyCallback(env, cb, chat, k, id, v) {
+  const e = await getMoney(env, id);
+  if (!e) { await tg(env, 'answerCallbackQuery', { callback_query_id: cb.id, text: 'ไม่พบรายการนี้แล้ว' }); return; }
+  if (k === 'md') {
+    await env.DB.prepare('DELETE FROM money WHERE id=?').bind(id).run(); await dropPhoto(env, e.photo);
+    await tg(env, 'editMessageText', { chat_id: chat, message_id: cb.message.message_id, text: `🗑 ลบ${MONEY[e.type].name} ${bahtX(e.amount)} แล้ว` });
+    await tg(env, 'answerCallbackQuery', { callback_query_id: cb.id, text: 'ลบแล้ว' }); return;
+  }
+  if (k === 'mc' && MONEY[e.type].cats[v]) e.cat = v;
+  if (k === 'mt') { e.type = e.type === 'income' ? 'expense' : 'income'; e.cat = kwCat(e.type, e.note + ' ' + (e.payee || '')) || mOther(e.type); if (e.type === 'income') e.item_id = ''; }
+  if (k === 'ml' && v && await getItem(env, v)) e.item_id = v;
+  await putRow(env, 'money', e);
+  await tg(env, 'editMessageText', { chat_id: chat, message_id: cb.message.message_id, text: moneySummary(e), parse_mode: 'HTML', reply_markup: moneyKeyboard(e, null) });
+  await tg(env, 'answerCallbackQuery', { callback_query_id: cb.id, text: 'แก้แล้ว' });
+}
+
+const BOT_COMMANDS = [{ command: 'web', description: 'เปิดหน้าแอปเก็บของ' }, { command: 'money', description: 'สรุปรายรับรายจ่ายเดือนนี้' }, { command: 'help', description: 'วิธีใช้' }];
 // one-time rename of the bot's display name/description (the @username can't be changed by API)
 async function ensureBotProfile(env) {
-  if (await kvGet(env, 'bot_profile') === '2') return;
+  if (await kvGet(env, 'bot_profile') === '3') return;
   const last = +(await kvGet(env, 'bot_profile_try') || 0);
   if (Date.now() - last < 3600e3) return;
   await kvSet(env, 'bot_profile_try', Date.now());
   const r = await tg(env, 'setMyName', { name: APP_NAME });
-  await tg(env, 'setMyShortDescription', { short_description: 'เก็บข้อมูลเสื้อผ้า อุปกรณ์ไฟฟ้า และของใช้ ส่งรูปของมาได้เลย' });
-  await tg(env, 'setMyDescription', { description: 'แอปเก็บของส่วนตัว ส่งรูปเสื้อผ้า อุปกรณ์ไฟฟ้า หรือของใช้ทั่วไปมาได้เลย AI จะช่วยแยกกลุ่ม หมวด ยี่ห้อ และรุ่นให้ ดูทั้งหมดในหน้าเว็บด้วย /web' });
-  if (r && r.ok) await kvSet(env, 'bot_profile', '2'); else console.log('setMyName', JSON.stringify(r).slice(0, 200));
+  await tg(env, 'setMyShortDescription', { short_description: 'เก็บข้อมูลเสื้อผ้า อุปกรณ์ไฟฟ้า ของใช้ และจดรายรับรายจ่าย ส่งรูปหรือสลิปมาได้เลย' });
+  await tg(env, 'setMyDescription', { description: 'แอปเก็บของส่วนตัว ส่งรูปเสื้อผ้า อุปกรณ์ไฟฟ้า หรือของใช้ทั่วไปมาได้เลย AI จะช่วยแยกกลุ่ม หมวด ยี่ห้อ และรุ่นให้ ส่งสลิปหรือพิมพ์ เช่น กาแฟ 60 เพื่อจดรายจ่าย ดูทั้งหมดในหน้าเว็บด้วย /web' });
+  await tg(env, 'setMyCommands', { commands: BOT_COMMANDS });
+  if (r && r.ok) await kvSet(env, 'bot_profile', '3'); else console.log('setMyName', JSON.stringify(r).slice(0, 200));
 }
 
 /* ---------------- HTTP ---------------- */
@@ -364,12 +581,13 @@ export default {
         const u = await req.json();
         ctx.waitUntil(onUpdate(env, u, origin).catch(e => console.log('update error', e && e.stack)));
         ctx.waitUntil(ensureBotProfile(env).catch(e => console.log('profile error', e && e.message)));
+        ctx.waitUntil(probeGemini(env).catch(() => {}));
         return new Response('ok');
       }
       if (url.pathname === '/setup') {
         if (!env.TELEGRAM_BOT_TOKEN) return page('ยังไม่ได้ใส่ TELEGRAM_BOT_TOKEN', 'เพิ่ม secret ชื่อ TELEGRAM_BOT_TOKEN ใน Cloudflare ก่อน แล้วเปิดหน้านี้อีกครั้ง');
         const r = await tg(env, 'setWebhook', { url: origin + '/tg', secret_token: await hookSecret(env), allowed_updates: ['message', 'edited_message', 'callback_query'], drop_pending_updates: true });
-        await tg(env, 'setMyCommands', { commands: [{ command: 'web', description: 'เปิดหน้าแอปเก็บของ' }, { command: 'help', description: 'วิธีใช้' }] });
+        await tg(env, 'setMyCommands', { commands: BOT_COMMANDS });
         await kvSet(env, 'bot_profile_try', 0); await ensureBotProfile(env);
         const me = await tg(env, 'getMe', {});
         if (!r.ok) return page('เชื่อมบอตไม่สำเร็จ', 'ตรวจว่า token ถูกต้อง แล้วลองใหม่');
@@ -382,6 +600,7 @@ export default {
         if (!ph) return new Response('not found', { status: 404 });
         return new Response(ph.bytes, { headers: { 'content-type': ph.mime, 'cache-control': 'private, max-age=31536000, immutable' } });
       }
+      if (url.pathname === '/api/all') ctx.waitUntil(probeGemini(env).catch(() => {}));
       if (url.pathname.startsWith('/api/')) return api(req, env, url);
       if (url.pathname === '/' || url.pathname === '/index.html') {
         return new Response(PAGE, { headers: { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-store', 'referrer-policy': 'no-referrer', 'x-frame-options': 'DENY' } });
@@ -398,14 +617,14 @@ async function api(req, env, url) {
   const parts = url.pathname.split('/').filter(Boolean); // api, x, id
   const m = req.method;
   if (parts[1] === 'all' && m === 'GET') {
-    const [a, b] = await env.DB.batch([env.DB.prepare('SELECT data FROM items'), env.DB.prepare('SELECT data FROM outfits')]);
-    return json({ items: a.results.map(r => JSON.parse(r.data)), outfits: b.results.map(r => JSON.parse(r.data)) });
+    const [a, b, c] = await env.DB.batch([env.DB.prepare('SELECT data FROM items'), env.DB.prepare('SELECT data FROM outfits'), env.DB.prepare('SELECT data FROM money')]);
+    return json({ items: a.results.map(r => JSON.parse(r.data)), outfits: b.results.map(r => JSON.parse(r.data)), money: c.results.map(r => JSON.parse(r.data)) });
   }
   if (parts[1] === 'all' && m === 'DELETE') {
-    await env.DB.batch([env.DB.prepare('DELETE FROM items'), env.DB.prepare('DELETE FROM outfits'), env.DB.prepare('DELETE FROM photos'), env.DB.prepare('DELETE FROM pending')]);
+    await env.DB.batch([env.DB.prepare('DELETE FROM items'), env.DB.prepare('DELETE FROM outfits'), env.DB.prepare('DELETE FROM money'), env.DB.prepare('DELETE FROM photos'), env.DB.prepare('DELETE FROM pending')]);
     return json({ ok: true });
   }
-  if ((parts[1] === 'items' || parts[1] === 'outfits') && parts[2]) {
+  if ((parts[1] === 'items' || parts[1] === 'outfits' || parts[1] === 'money') && parts[2]) {
     const id = decodeURIComponent(parts[2]).slice(0, 40);
     const old = await env.DB.prepare(`SELECT data FROM ${parts[1]} WHERE id=?`).bind(id).first();
     const prev = old ? JSON.parse(old.data) : null;
