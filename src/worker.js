@@ -302,9 +302,7 @@ const say = (env, chat, text, extra = {}) => tg(env, 'sendMessage', { chat_id: c
 const h = s => String(s ?? '').replace(/[&<>]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' }[c]));
 
 async function pageLink(env, origin) {
-  let k = await kvGet(env, 'page_key');
-  if (!k) { k = rid(20); await kvSet(env, 'page_key', k); }
-  return `${origin}/#k=${k}`;
+  return `${origin}/`;
 }
 
 function parseCaption(t, it) {
@@ -364,7 +362,7 @@ async function onUpdate(env, u, origin) {
     if (msg && /^\/start/.test(msg.text || '')) {
       await kvSet(env, 'owner_id', from.id); owner = String(from.id);
       const link = await pageLink(env, origin);
-      await say(env, chat, `👋 สวัสดีครับ บอตนี้ผูกกับบัญชี Telegram ของคุณแล้ว คนอื่นใช้ไม่ได้\n\n${HELP}\n\n🔗 <a href="${link}">เปิดหน้า mYBase</a> (ลิงก์นี้มีรหัสส่วนตัว อย่าส่งต่อ)`);
+      await say(env, chat, `👋 สวัสดีครับ บอตนี้ผูกกับบัญชี Telegram ของคุณแล้ว คนอื่นใช้ไม่ได้\n\n${HELP}\n\n🔗 <a href="${link}">เปิดหน้า mYBase</a>`);
     } else if (msg) await say(env, chat, 'พิมพ์ /start เพื่อเริ่มใช้งานครับ');
     return;
   }
@@ -429,7 +427,7 @@ async function onUpdate(env, u, origin) {
   const text = (msg.text || '').trim();
   if (/^\/start|^\/help/.test(text)) { await say(env, chat, HELP); return; }
   if (/^\/money|^\/สรุป/.test(text)) { await say(env, chat, await moneyMonth(env, todayTH().slice(0, 7))); return; }
-  if (/^\/web|^\/key/.test(text)) { await say(env, chat, `🔗 <a href="${await pageLink(env, origin)}">เปิดหน้า mYBase</a>\nลิงก์นี้มีรหัสส่วนตัว อย่าส่งต่อ`); return; }
+  if (/^\/web|^\/key/.test(text)) { await say(env, chat, `🔗 <a href="${await pageLink(env, origin)}">เปิดหน้า mYBase</a>`); return; }
 
   let fileId = null;
   if (msg.photo && msg.photo.length) {
@@ -508,7 +506,7 @@ async function addProfilePhoto(env, chat, path) {
   prof.photos.unshift(path);
   for (const old of prof.photos.splice(8)) await dropPhoto(env, old);
   prof.photo = prof.photos[0]; prof.updated = Date.now(); prof.ranked = false; await kvSet(env, 'profile', JSON.stringify(prof));
-  await say(env, chat, `✅ เก็บเป็นรูปของคุณแล้ว (ตอนนี้มี ${prof.photos.length} รูป ระบบเลือกรูปที่ดีที่สุดเป็นหลักเอง)\nใช้สร้างรูปตอนใส่ชุดในโปรแกรม ขอชุดวันนี้ รูปเก็บเป็นส่วนตัว ส่งให้ Gemini เฉพาะตอนสร้างรูปเท่านั้น`);
+  await say(env, chat, `✅ เก็บเป็นรูปของคุณแล้ว (ตอนนี้มี ${prof.photos.length} รูป ระบบเลือกรูปที่ดีที่สุดเป็นหลักเอง)\nใช้สร้างรูปตอนใส่ชุดในโปรแกรม ขอชุดวันนี้ หน้าเว็บเปิดสาธารณะ ใครมีลิงก์ก็เห็นรูปนี้ได้`);
 }
 async function setPending(env, chat, id) { await env.DB.prepare('INSERT INTO pending(chat_id,item_id,created) VALUES(?,?,?) ON CONFLICT(chat_id) DO UPDATE SET item_id=excluded.item_id,created=excluded.created').bind(String(chat), id, Date.now()).run(); }
 
@@ -834,8 +832,7 @@ async function onCron(event, env, ctx) {
 function page(t, d) { return new Response(`<!doctype html><meta charset=utf-8><meta name=viewport content="width=device-width,initial-scale=1"><body style="font:18px system-ui;padding:24px;max-width:520px;margin:auto"><h2>${t}</h2><p>${d}</p>`, { headers: { 'content-type': 'text/html; charset=utf-8' } }); }
 
 async function api(req, env, url) {
-  const key = await kvGet(env, 'page_key');
-  if (!key || req.headers.get('x-key') !== key) return json({ error: 'unauthorized' }, 401);
+  // the owner chose a fully public page (13 Dec): no page key. Secrets stay server-side; the bot still answers its owner only.
   const parts = url.pathname.split('/').filter(Boolean); // api, x, id
   const m = req.method;
   if (parts[1] === 'all' && m === 'GET') {

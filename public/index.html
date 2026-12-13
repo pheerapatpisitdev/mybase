@@ -398,7 +398,7 @@ $('#warn').innerHTML=`<div class="empty">${ic('lock')}<h3>เปิดจาก�
 }
 async function api(path,opt={}){
 const r=await fetch('/api/'+path,{...opt,headers:{'x-key':KEY,'content-type':'application/json'}});
-if(r.status===401){localStorage.removeItem(KEY_LS);KEY='';lockOut();throw{code:'unauth'}}
+if(r.status===401)throw{code:'unauth'};
 const d=await r.json().catch(()=>({}));
 if(!r.ok)throw{code:d.error||'http',status:r.status};
 return d}
@@ -750,7 +750,7 @@ try{const d=await api('tryon',{method:'POST',body:JSON.stringify({items:x.items}
 catch(e){box.innerHTML=`<p class="note">${({model_unavailable:'key Gemini นี้ยังใช้รุ่นสร้างรูปไม่ได้ ตรวจว่าเปิดการชำระเงินในโปรเจกต์ Gemini แล้ว',quota:'โควตาการสร้างรูปของ key Gemini นี้หมดหรือยังไม่เปิด ตรวจที่ Google AI Studio',busy:'Gemini ไม่ว่างชั่วคราว ลองกดใหม่อีกสักครู่',no_image:'Gemini ไม่ส่งรูปกลับมา (อาจติดตัวกรองรูป) ลองกดใหม่ หรือเปลี่ยนรูปตัวเอง',no_key:'ยังไม่ได้ใส่ key Gemini',no_items:'ไม่พบเสื้อผ้าในชุดนี้'})[e&&e.code]||'สร้างรูปไม่สำเร็จ ลองใหม่อีกครั้ง'} ชุดนี้ยังดูจากรูปเสื้อผ้าด้านบนได้</p>`;btn.innerHTML=old}
 if(btn.isConnected)btn.disabled=false}
 function profileForm(){const p=PROF||{};
-openSheet('รูปร่างและรูปของฉัน',`<form id="fp"><p class="note" style="margin-top:0">ใช้สร้างรูปตอนใส่ชุด (ปุ่ม ดูตอนใส่) รูปเก็บเป็นส่วนตัว ส่งให้ Gemini เฉพาะตอนกดสร้างรูปเท่านั้น</p>
+openSheet('รูปร่างและรูปของฉัน',`<form id="fp"><p class="note" style="margin-top:0">ใช้สร้างรูปตอนใส่ชุด (ปุ่ม ดูตอนใส่) หน้าเว็บเปิดสาธารณะ ใครมีลิงก์ก็เห็นรูปนี้ได้ ส่งให้ Gemini เฉพาะตอนกดสร้างรูปเท่านั้น</p>
 <div class="row2"><div><label class="f" for="p-h">ส่วนสูง (ซม.)</label><input id="p-h" name="height" inputmode="decimal" value="${esc(p.height||'')}" placeholder="170"></div><div><label class="f" for="p-w">น้ำหนัก (กก.)</label><input id="p-w" name="weight" inputmode="decimal" value="${esc(p.weight||'')}" placeholder="80"></div></div>
 <span class="lb">เพศ</span><div class="catpick" style="grid-template-columns:repeat(3,minmax(0,1fr))">${[['male','ชาย'],['female','หญิง'],['','ไม่ระบุ']].map(g=>`<label class="cp"><input type="radio" name="gender" value="${g[0]}" ${(p.gender||'')===g[0]?'checked':''}>${ic('user')}<span>${g[1]}</span></label>`).join('')}</div>
 ${(p.photos||[]).length?`<span class="lb">รูปอ้างอิงที่มีอยู่ (3 รูปแรกใช้เป็นหลัก)</span><div class="refs" id="refs">${p.photos.map(x=>`<span><img src="${esc(x)}" alt="รูปของฉัน"><button type="button" data-rmref="${esc(x)}" aria-label="ลบรูปนี้">${ic('x')}</button></span>`).join('')}</div>`:''}<span class="lb">เพิ่มรูปตัวเอง หน้าตรง เห็นเต็มตัว ได้ผลดีที่สุด</span>${pickHtml('','รูปตัวเอง')}
@@ -876,9 +876,9 @@ document.addEventListener('visibilitychange',async()=>{if(document.visibilitySta
 
 (async()=>{
 const hk=/k=([0-9a-f]{40})/.exec(location.hash);
-if(hk){try{localStorage.setItem(KEY_LS,hk[1])}catch(e){}KEY=hk[1];history.replaceState(null,'',location.pathname)}
-else{try{KEY=localStorage.getItem(KEY_LS)||''}catch(e){}}
-if(!KEY){lockOut();return}
+if(hk)history.replaceState(null,'',location.pathname);
+try{localStorage.removeItem(KEY_LS)}catch(e){}
+KEY='public';
 try{await loadAll()}catch(e){if(KEY)$('#warn').innerHTML='<div class="warn">โหลดข้อมูลจากคลาวด์ไม่ได้ ตรวจอินเทอร์เน็ตแล้วรีเฟรชหน้านี้</div>'}
 if(KEY)go();
 })();
