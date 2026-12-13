@@ -222,6 +222,20 @@ label.f,.lb{display:block;font-size:14px;color:var(--mute);margin:14px 0 5px}
 .sug h3{margin:0 0 4px;font-size:17px}
 .sug p{margin:6px 0 10px;font-size:14px;color:var(--mute)}
 .mnav{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.mper{display:grid;grid-template-columns:repeat(4,1fr);gap:4px;background:var(--soft);border-radius:14px;padding:4px}
+.mper button{border:0;background:none;font:500 15px Prompt,sans-serif;color:var(--mute);padding:9px 0;border-radius:10px;cursor:pointer}
+.mper button[aria-pressed=true]{background:var(--card);color:var(--ink);box-shadow:0 1px 3px rgb(0 0 0/.12)}
+.mtoday{display:block;margin:8px auto 0;font-size:14px}
+.mnav b.out,.pday b.out,.pdh b.out{color:light-dark(#b3261e,#ff8a80)}.pday b.in,.pdh b.in{color:light-dark(#1d7a46,#5fd08f)}
+.pday{border-top:1px solid var(--line)}
+.pday summary,.pdh{display:grid;grid-template-columns:1fr auto;grid-template-rows:auto auto;column-gap:10px;padding:10px 0;cursor:pointer;list-style:none;width:100%;background:none;border:0;text-align:start;font:inherit;color:inherit}
+.pdh{border-top:1px solid var(--line)}
+.pday summary::-webkit-details-marker{display:none}
+.pday summary span,.pdh span{font-weight:600}.pday summary small,.pdh small{color:var(--mute);font-size:13px;grid-row:2}
+.pday summary b,.pdh b{grid-row:1/3;grid-column:2;align-self:center;font:600 15px Prompt,sans-serif}
+.pday[open] summary{color:var(--tab)}
+.pday .rk{padding-left:8px}
+.bar.inb .fill{background:light-dark(#1d7a46,#5fd08f)}
 .mnav button{background:var(--soft);border:0;border-radius:12px;width:48px;height:48px;font-size:22px;color:var(--tab)}
 .mnav button:disabled{opacity:.35}
 .mnav div{text-align:center}.mnav b{display:block;font:600 30px Prompt,sans-serif}.mnav span{color:var(--mute);font-size:14px}
@@ -658,27 +672,52 @@ if(!await put('items',v)){sb.disabled=false;return}
 const k=S.items.findIndex(i=>i.id===v.id);if(k>=0)S.items[k]=v;else S.items.push(v);closeSheet();render();toast(it?'บันทึกการแก้ไขแล้ว':'เพิ่ม '+v.name+' แล้ว')};
 }
 
-let mM=null,lastItemsView='closet';
+let mP=null,mA=null,lastItemsView='closet';
 function monthMoney(k){
 const ms=S.money.filter(e=>(e.date||'').startsWith(k));
 const inc=ms.filter(e=>e.type==='income').reduce((a,e)=>a+(+e.amount||0),0);
 const by={};for(const e of ms.filter(e=>e.type!=='income'))by[e.cat]=(by[e.cat]||0)+(+e.amount||0);
 const exp=Object.values(by).reduce((a,v)=>a+v,0);
 return{ms,inc,exp,by}}
+const MPER=[['day','วัน'],['week','สัปดาห์'],['month','เดือน'],['year','ปี']];
+const TH_M=['ม.ค.','ก.พ.','มี.ค.','เม.ย.','พ.ค.','มิ.ย.','ก.ค.','ส.ค.','ก.ย.','ต.ค.','พ.ย.','ธ.ค.'];
+const TH_ML=['มกราคม','กุมภาพันธ์','มีนาคม','เมษายน','พฤษภาคม','มิถุนายน','กรกฎาคม','สิงหาคม','กันยายน','ตุลาคม','พฤศจิกายน','ธันวาคม'];
+const TH_D=['อาทิตย์','จันทร์','อังคาร','พุธ','พฤหัสบดี','ศุกร์','เสาร์'];
+const be=d=>d.getFullYear()+543;
+function mRange(per,a){const d=pd(a);let s,e,label;
+if(per==='day'){s=e=new Date(d);label=`${TH_D[d.getDay()]} ${d.getDate()} ${TH_ML[d.getMonth()]} ${be(d)}`}
+else if(per==='week'){s=new Date(d);s.setDate(d.getDate()-((d.getDay()+6)%7));e=new Date(s);e.setDate(s.getDate()+6);
+label=s.getMonth()===e.getMonth()?`สัปดาห์ ${s.getDate()}–${e.getDate()} ${TH_M[e.getMonth()]} ${be(e)}`:`สัปดาห์ ${s.getDate()} ${TH_M[s.getMonth()]}${be(s)!==be(e)?' '+be(s):''} – ${e.getDate()} ${TH_M[e.getMonth()]} ${be(e)}`}
+else if(per==='month'){s=new Date(d.getFullYear(),d.getMonth(),1);e=new Date(d.getFullYear(),d.getMonth()+1,0);label=`${TH_ML[d.getMonth()]} ${be(d)}`}
+else{s=new Date(d.getFullYear(),0,1);e=new Date(d.getFullYear(),11,31);label=`ปี ${be(d)}`}
+return{s:ymd(s),e:ymd(e),label}}
+function mStep(per,a,n){const d=pd(a);if(per==='day')d.setDate(d.getDate()+n);else if(per==='week')d.setDate(d.getDate()+7*n);else if(per==='month'){d.setDate(1);d.setMonth(d.getMonth()+n)}else{d.setMonth(0,1);d.setFullYear(d.getFullYear()+n)}return ymd(d)}
+function sumMoney(ms){const inc=ms.filter(e=>e.type==='income').reduce((a,e)=>a+(+e.amount||0),0);const by={},bi={};for(const e of ms){const t=e.type==='income'?bi:by;t[e.cat]=(t[e.cat]||0)+(+e.amount||0)}const exp=Object.values(by).reduce((a,v)=>a+v,0);return{ms,inc,exp,by,bi}}
+const sgn=v=>`${v<0?'-':v>0?'+':''}${bahtX(Math.abs(v))}`;
 function renderMoney(){
-const el=$('#money');const mk=today().slice(0,7);if(!mM)mM=mk;
-const addM=(k,d)=>{const x=pd(k+'-01');x.setMonth(x.getMonth()+d);return ymd(x).slice(0,7)};
-const mLabel=k=>pd(k+'-01').toLocaleDateString('th-TH',{month:'long',year:'numeric'});
-const minM=S.money.map(e=>e.date).filter(Boolean).reduce((a,d)=>d.slice(0,7)<a?d.slice(0,7):a,mk);
-const r=monthMoney(mM),bal=r.inc-r.exp;
-const cats=Object.entries(r.by).sort((a,b)=>b[1]-a[1]);const cmax=Math.max(1,...cats.map(x=>x[1]));
-const rows=r.ms.map(e=>({k:'m',e,d:(e.date||'')+(e.time||''),c:e.created||0})).sort((a,b)=>b.d.localeCompare(a.d)||b.c-a.c);
-const row=x=>{
-const e=x.e,c=mCat(e.type,e.cat),inn=e.type==='income';return `<button class="rk" data-money="${esc(e.id)}"><i>${e.photo?`<img src="${esc(e.photo)}" alt="สลิป" loading="lazy">`:ic(c[2])}</i><div><b>${esc(e.note||c[1])}</b><small>${[fdate(e.date)+(e.time?' '+esc(e.time):''),esc(c[1]),e.payee&&esc(e.payee),e.photo&&'มีสลิป'].filter(Boolean).join(' · ')}</small></div><strong class="${inn?'in':''}">${inn?'+':'-'}${bahtX(e.amount)}</strong></button>`};
-el.innerHTML=`<div class="panel" style="margin-top:0"><div class="mnav"><button data-act="mm-prev" aria-label="เดือนก่อน" ${mM<=minM?'disabled':''}>‹</button><div><span>คงเหลือ ${mLabel(mM)}</span><b>${bal<0?'-':''}${bahtX(Math.abs(bal))}</b><span>รายรับ ${bahtX(r.inc)} · รายจ่าย ${bahtX(r.exp)}</span></div><button data-act="mm-next" aria-label="เดือนถัดไป" ${mM>=mk?'disabled':''}>›</button></div></div>
+const el=$('#money');const t=today();
+if(!mP){try{mP=localStorage.getItem('wd-mper')||'month'}catch(e){mP='month'}}if(!MPER.some(x=>x[0]===mP))mP='month';if(!mA)mA=t;
+const R=mRange(mP,mA);
+const minD=S.money.map(e=>e.date).filter(Boolean).reduce((a,d)=>d<a?d:a,t);
+const r=sumMoney(S.money.filter(e=>e.date&&e.date>=R.s&&e.date<=R.e)),bal=r.inc-r.exp;
+const row=e=>{const c=mCat(e.type,e.cat),inn=e.type==='income';return `<button class="rk" data-money="${esc(e.id)}"><i>${e.photo?`<img src="${esc(e.photo)}" alt="สลิป" loading="lazy">`:ic(c[2])}</i><div><b>${esc(e.note||c[1])}</b><small>${[mP!=='day'?'':(e.time?esc(e.time):''),esc(c[1]),e.payee&&esc(e.payee),e.photo&&'มีสลิป'].filter(Boolean).join(' · ')}</small></div><strong class="${inn?'in':''}">${inn?'+':'-'}${bahtX(e.amount)}</strong></button>`};
+const sorted=r.ms.slice().sort((a,b)=>((b.date||'')+(b.time||'')).localeCompare((a.date||'')+(a.time||''))||(b.created||0)-(a.created||0));
+const days=[...new Set(sorted.map(e=>e.date))];
+const dayHead=d=>{const x=pd(d);return `${TH_D[x.getDay()]} ${x.getDate()} ${TH_M[x.getMonth()]} ${be(x)}`};
+const empty=`<div class="empty" style="padding:12px 0">${ic('coin')}<h3>ยังไม่มีรายการในช่วงนี้</h3><p>พิมพ์ในบอต เช่น <b>กาแฟ 60</b> หรือ <b>รับ เงินเดือน 30000</b> ส่งรูปสลิปเข้าบอตก็ได้ หรือกด จดรายการ</p></div>`;
+const catPanel=(title,obj,type)=>{const cs=Object.entries(obj).sort((a,b)=>b[1]-a[1]);if(!cs.length)return '';const mx=Math.max(1,...cs.map(x=>x[1]));return `<div class="panel"><h2>${title}</h2>${cs.map(([c,v])=>{const m=mCat(type,c);return `<div class="bar${type==='income'?' inb':''}"><span class="bic">${ic(m[2])}${m[1]}</span><div class="track"><div class="fill" style="width:${v/mx*100}%"></div></div><b>${bahtX(v)}</b></div>`}).join('')}</div>`};
+let list='';
+if(mP==='day')list=`<div class="panel"><h2>${R.s===t?'รายการวันนี้':'รายการ'}</h2>${sorted.length?sorted.map(row).join(''):empty}</div>`;
+else{
+let yr='';
+if(mP==='year'){const mons=TH_ML.map((n,i)=>{const k=R.s.slice(0,4)+'-'+pad(i+1);const x=sumMoney(r.ms.filter(e=>e.date.startsWith(k)));return{n,k,x}}).filter(m=>m.x.ms.length);
+yr=mons.length?`<div class="panel"><h2>แยกตามเดือน</h2>${mons.map(m=>`<button class="pdh" data-mjump="${m.k}-01"><span>${m.n}</span><small>รับ ${bahtX(m.x.inc)} · จ่าย ${bahtX(m.x.exp)}</small><b class="${m.x.inc-m.x.exp>=0?'in':'out'}">${sgn(m.x.inc-m.x.exp)}</b></button>`).join('')}</div>`:''}
+list=yr+`<div class="panel"><h2>รายการแยกตามวัน</h2>${days.length?days.map((d,n)=>{const x=sumMoney(sorted.filter(e=>e.date===d));return `<details class="pday"${n===0&&mP==='week'?' open':''}><summary><span>${esc(dayHead(d))}</span><small>${x.ms.length} รายการ${x.inc?' · รับ '+bahtX(x.inc):''}${x.exp?' · จ่าย '+bahtX(x.exp):''}</small><b class="${x.inc-x.exp>=0?'in':'out'}">${sgn(x.inc-x.exp)}</b></summary>${x.ms.map(row).join('')}</details>`}).join(''):empty}</div>`}
+el.innerHTML=`<div class="mper" role="group" aria-label="ดูตามช่วง">${MPER.map(x=>`<button data-mper="${x[0]}" aria-pressed="${mP===x[0]}">${x[1]}</button>`).join('')}</div>
+<div class="panel" style="margin-top:10px"><div class="mnav"><button data-act="mm-prev" aria-label="ช่วงก่อน" ${R.s<=minD?'disabled':''}>‹</button><div><span>${esc(R.label)}</span><b class="${bal<0?'out':''}">${bal<0?'-':''}${bahtX(Math.abs(bal))}</b><span>สุทธิ · รายรับ ${bahtX(r.inc)} · รายจ่าย ${bahtX(r.exp)}</span></div><button data-act="mm-next" aria-label="ช่วงถัดไป" ${R.e>=t?'disabled':''}>›</button></div>${R.s<=t&&t<=R.e?'':`<button class="link mtoday" data-act="mm-today">กลับมาที่ปัจจุบัน</button>`}</div>
 <div class="figs" style="margin-top:12px"><div class="fig mfig"><span>${ic('coin')}รายรับ</span><b class="in">${bahtX(r.inc)}</b></div><div class="fig mfig"><span>${ic('bill')}รายจ่าย</span><b class="out">${bahtX(r.exp)}</b></div></div>
-${cats.length?`<div class="panel"><h2>รายจ่ายตามหมวด</h2>${cats.map(([c,v])=>{const m=mCat('expense',c);return `<div class="bar"><span class="bic">${ic(m[2])}${m[1]}</span><div class="track"><div class="fill" style="width:${v/cmax*100}%"></div></div><b>${bahtX(v)}</b></div>`}).join('')}</div>`:''}
-<div class="panel"><h2>รายการเดือนนี้</h2>${rows.length?rows.map(row).join(''):`<div class="empty" style="padding:12px 0">${ic('coin')}<h3>ยังไม่มีรายการ</h3><p>พิมพ์ในบอต เช่น <b>กาแฟ 60</b> หรือ <b>รับ เงินเดือน 30000</b> ส่งรูปสลิปเข้าบอตก็ได้ หรือกด จดรายการ</p></div>`}<p class="note">รายรับรายจ่ายแยกจากคลังของ ราคาของในคลังไม่นับรวมที่นี่</p></div>`;
+${mP==='day'?'':catPanel('รายจ่ายตามหมวด',r.by,'expense')+catPanel('รายรับตามหมวด',r.bi,'income')}
+${list}<p class="note">รายรับรายจ่ายแยกจากคลังของ ราคาของในคลังไม่นับรวมที่นี่</p>`;
 }
 function moneyForm(m){
 const e=m||{id:'',type:'expense',amount:'',cat:'food',note:'',date:today(),time:'',payee:'',bank:'',ref:'',photo:'',item_id:''};
@@ -703,7 +742,7 @@ $('#fm').onsubmit=async ev=>{ev.preventDefault();const f=new FormData(ev.target)
 const t=mType(f.get('type'));const sb=$('#msave');sb.disabled=true;const tm=String(f.get('time')||'');
 const v={...e,id:e.id||'mo_'+uid(),type:t,amount,cat:MONEY[t][1].some(x=>x[0]===f.get('cat'))?f.get('cat'):MONEY[t][1].slice(-1)[0][0],note:String(f.get('note')).trim(),date:f.get('date')||today(),time:/^\d{1,2}:\d{2}$/.test(tm)?tm:'',payee:String(f.get('payee')).trim(),bank:String(f.get('bank')).trim(),ref:String(f.get('ref')).trim(),photo:curPhoto,created:e.created||Date.now()};
 if(!await put('money',v)){sb.disabled=false;return}
-const k=S.money.findIndex(x=>x.id===v.id);if(k>=0)S.money[k]=v;else S.money.push(v);mM=v.date.slice(0,7);closeSheet();if(S.view!=='money')location.hash='money';else render();toast(`บันทึก${MONEY[t][0]} ${bahtX(amount)} แล้ว`)};
+const k=S.money.findIndex(x=>x.id===v.id);if(k>=0)S.money[k]=v;else S.money.push(v);mA=v.date;closeSheet();if(S.view!=='money')location.hash='money';else render();toast(`บันทึก${MONEY[t][0]} ${bahtX(amount)} แล้ว`)};
 }
 function resizeUrl(u,max=900){return new Promise((res,rej)=>{const img=new Image();img.onload=()=>{const s=Math.min(1,max/Math.max(img.width,img.height));const c=document.createElement('canvas');c.width=Math.round(img.width*s);c.height=Math.round(img.height*s);c.getContext('2d').drawImage(img,0,0,c.width,c.height);res(c.toDataURL('image/jpeg',.85))};img.onerror=rej;img.src=u})}
 async function tryOn(btn){const n=+btn.dataset.n,x=lastSug[n];if(!x)return;const box=$('#try'+n);const old=btn.innerHTML;btn.disabled=true;btn.innerHTML='กำลังสร้างรูป...';box.innerHTML=`<div class="aiwait">${ic('user')}<p>Gemini กำลังวาดรูปตอนใส่ชุดนี้ อาจใช้เวลาครึ่งนาที</p></div>`;
@@ -788,6 +827,8 @@ const v=t.closest('[data-view]');if(v){navOpen(false);location.hash=v.dataset.vi
 const mb=t.closest('[data-m]');if(mb){stM=mb.dataset.m;renderStats();window.scrollTo({top:0});return}
 if(t.closest('#menuBtn')){navOpen(!document.body.classList.contains('navopen'));return}
 if(t.id==='navov'){navOpen(false);return}
+const mpb=t.closest('[data-mper]');if(mpb){mP=mpb.dataset.mper;try{localStorage.setItem('wd-mper',mP)}catch(e){}renderMoney();return}
+const mjb=t.closest('[data-mjump]');if(mjb){mP='month';mA=mjb.dataset.mjump;renderMoney();return}
 const gb=t.closest('[data-group]');if(gb){S.group=gb.dataset.group;S.cat='all';S.brand=null;S.brandOpen=false;S.used=false;try{localStorage.setItem('wd-group',S.group)}catch(e){}render();return}
 const bg=t.closest('[data-brand-go]');if(bg){S.brand=bg.dataset.brandGo;S.cat='all';location.hash='closet';if(S.view==='closet')render();return}
 const br=t.closest('[data-brand]');if(br){S.brand=S.brand===br.dataset.brand?null:br.dataset.brand;S.brandOpen=false;renderCloset();return}
@@ -805,7 +846,8 @@ else if(act==='add-item'){if($('#ov').classList.contains('open'))closeSheet();it
 else if(act==='add-outfit')outfitForm();
 else if(act==='add-money')moneyForm();
 else if(act==='del-money')arm(a,'แตะอีกครั้งเพื่อลบ',async()=>{S.money=S.money.filter(x=>x.id!==a.dataset.id);await del('money',a.dataset.id);closeSheet();render();toast('ลบรายการแล้ว')});
-else if(act==='mm-prev'||act==='mm-next'){const x=pd(mM+'-01');x.setMonth(x.getMonth()+(act==='mm-prev'?-1:1));mM=ymd(x).slice(0,7);renderMoney()}
+else if(act==='mm-prev'||act==='mm-next'){mA=mStep(mP,mA,act==='mm-prev'?-1:1);renderMoney()}
+else if(act==='mm-today'){mA=today();renderMoney()}
 else if(act==='rm-photo'){curPhoto='';const lbl=$('#fo')?'รูปชุดวันนี้':$('#fm')?'รูปสลิป':$('#fp')?'รูปตัวเอง':'รูปของ';$('#pick').outerHTML=pickHtml('',lbl);a.remove();bindPhoto('',lbl)}
 else if(act==='del-item')arm(a,'แตะอีกครั้งเพื่อลบ',async()=>{await removeItem(a.dataset.id);closeSheet();render();toast('ลบแล้ว')});
 else if(act==='del-outfit')arm(a,'แตะอีกครั้งเพื่อลบ',async()=>{S.outfits=S.outfits.filter(o=>o.id!==a.dataset.id);await del('outfits',a.dataset.id);closeSheet();render();toast('ลบชุดแล้ว')});
