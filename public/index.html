@@ -24,7 +24,7 @@ svg.i{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:1.8;stro
 .scroll{overflow-x:auto;scrollbar-width:none}.scroll::-webkit-scrollbar{display:none}
 .vh{position:absolute;width:1px;height:1px;opacity:0;overflow:hidden}
 .wrap{max-width:960px;margin:0 auto;padding:0 16px}
-header{background:var(--denim);color:#fff;padding:calc(14px + env(safe-area-inset-top)) 0 18px}
+header{background:linear-gradient(160deg,var(--denim),color-mix(in srgb,var(--denim) 78%,#000));color:#fff;padding:calc(14px + env(safe-area-inset-top)) 0 18px}
 .brand{display:flex;align-items:center;gap:10px}
 .brand svg{width:34px;height:34px;stroke-width:1.6}
 h1{font-size:32px;margin:0}
@@ -64,7 +64,7 @@ select,input,textarea{font:inherit;font-size:16px;color:var(--ink)}
 .chip[aria-pressed=true]{background:var(--denim);border-color:var(--denim);color:#fff}
 .chip[aria-pressed=true] small{color:#fff;opacity:.85}
 .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:12px}
-.card{background:var(--card);border:1px solid var(--line);border-radius:16px;overflow:hidden;text-align:start;padding:0;display:flex;flex-direction:column}
+.card{background:var(--card);border:1px solid var(--line);border-radius:16px;overflow:hidden;box-shadow:0 1px 2px light-dark(rgba(20,32,51,.05),transparent),0 6px 16px -10px light-dark(rgba(20,32,51,.18),rgba(0,0,0,.6));text-align:start;padding:0;display:flex;flex-direction:column}
 .ph{aspect-ratio:1;background:var(--soft);display:grid;place-items:center;color:var(--tab);width:100%;overflow:hidden}
 .ph img{width:100%;height:100%;object-fit:cover;display:block}
 .ph svg{width:46px;height:46px;stroke-width:1.4}
@@ -176,7 +176,20 @@ label.f,.lb{display:block;font-size:14px;color:var(--mute);margin:14px 0 5px}
 .aib svg{width:34px;height:34px;stroke-width:1.5}
 .aib div{flex:1}.aib b{font:600 18px Prompt,sans-serif;display:block}.aib span{font-size:14px;opacity:.9}
 .aib .btn{background:#fff;color:var(--denim)}
-.sug{border:1px solid var(--line);border-radius:14px;padding:12px;margin-top:10px;background:var(--bg)}
+.sug{border:1px solid var(--line);border-radius:18px;padding:14px;margin-top:12px;background:var(--bg)}
+.look{display:grid;grid-template-columns:repeat(auto-fill,minmax(92px,1fr));gap:8px;margin:10px 0 4px}
+.look figure{margin:0}.look figure>span{display:grid;place-items:center;aspect-ratio:1;border-radius:14px;overflow:hidden;background:var(--soft);color:var(--tab)}
+.look figure>span img{width:100%;height:100%;object-fit:cover}.look figure>span svg{width:40px;height:40px}
+.look figcaption{font-size:13px;line-height:1.3;margin-top:5px}.look figcaption small{display:block;color:var(--mute);font-size:12px}
+.reshuf{width:100%;margin-top:14px}
+.opts{border:1px solid var(--line);border-radius:14px;padding:4px 12px;margin-bottom:6px}.opts summary{display:flex;align-items:center;gap:8px;min-height:44px;cursor:pointer;color:var(--tab);font-weight:500}
+.aiwait{text-align:center;padding:28px 0;color:var(--mute)}.aiwait svg{width:44px;height:44px;color:var(--tab);animation:pulse 1.4s ease-in-out infinite}
+@keyframes pulse{50%{opacity:.35;transform:scale(.9)}}
+@media(prefers-reduced-motion:reduce){.aiwait svg{animation:none}}
+.today{position:relative;display:flex;align-items:center;gap:14px;width:100%;text-align:start;border:0;border-radius:22px;padding:18px;margin:2px 0 14px;color:#fff;background:radial-gradient(120% 140% at 100% 0%,#4f7bc4 0%,transparent 55%),linear-gradient(135deg,#1c3a68,#2c5596);box-shadow:0 10px 28px -12px rgba(28,58,104,.6);overflow:hidden}
+.today .ti{width:56px;height:56px;border-radius:18px;background:rgba(255,255,255,.16);display:grid;place-items:center;flex:none}.today .ti svg{width:32px;height:32px}
+.today b{display:block;font:600 22px Prompt,sans-serif}.today span{font-size:14px;opacity:.88}
+.today .go{margin-inline-start:auto;background:#fff;color:#1c3a68;border-radius:999px;padding:9px 16px;font:600 15px Prompt,sans-serif;white-space:nowrap}
 .sug h3{margin:0 0 4px;font-size:17px}
 .sug p{margin:6px 0 10px;font-size:14px;color:var(--mute)}
 .mnav{display:flex;align-items:center;justify-content:space-between;gap:8px}
@@ -211,6 +224,7 @@ label.f,.lb{display:block;font-size:14px;color:var(--mute);margin:14px 0 5px}
 <div id="warn"></div>
 <div class="gsw" id="groups" role="group" aria-label="เลือกกลุ่ม"></div>
 <section id="v-closet">
+<div id="todaybox"></div>
 <div id="samp"></div>
 <div class="tools">
 <label class="search"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M11 4a7 7 0 1 0 0 14 7 7 0 0 0 0-14zM20 20l-4-4"/></svg><input id="q" type="search" placeholder="ค้นหาชื่อ แบรนด์ ร้าน สี" aria-label="ค้นหา"></label>
@@ -221,7 +235,7 @@ label.f,.lb{display:block;font-size:14px;color:var(--mute);margin:14px 0 5px}
 <div id="grid"></div>
 </section>
 <section id="v-outfits" hidden>
-<div class="aib" id="aiban" hidden><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l1.8 5.2L19 10l-5.2 1.8L12 17l-1.8-5.2L5 10l5.2-1.8zM18.5 15.5l.8 2.2 2.2.8-2.2.8-.8 2.2-.8-2.2-2.2-.8 2.2-.8z"/></svg><div><b>ให้ AI จัดชุด</b><span>เลือกจากเสื้อผ้าในตู้ของคุณ ตามโอกาสและอากาศ</span></div><button class="btn" data-act="ai-style">จัดชุดให้</button></div>
+<div class="aib" id="aiban" hidden><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l1.8 5.2L19 10l-5.2 1.8L12 17l-1.8-5.2L5 10l5.2-1.8zM18.5 15.5l.8 2.2 2.2.8-2.2.8-.8 2.2-.8-2.2-2.2-.8 2.2-.8z"/></svg><div><b>ขอชุดวันนี้</b><span>AI จับคู่จากเสื้อผ้าในตู้ของคุณ ตามโอกาสและอากาศ</span></div><button class="btn" data-act="ai-style">ขอเลย</button></div>
 <h2 style="margin-top:4px">7 วันล่าสุด</h2>
 <div class="week" id="week"></div>
 <h2>ชุดที่บันทึกไว้</h2>
@@ -380,6 +394,7 @@ el.innerHTML=`<div class="bbar"><button class="btn sec" data-act="brands" aria-e
 function renderCloset(){
 const {m,last}=wearMap();
 renderBrands();
+$('#todaybox').innerHTML=S.group==='clothes'&&CL().length?`<button class="today" data-act="ai-style"><span class="ti">${ic('spark')}</span><span><b>ขอชุดวันนี้</b><span>AI จับคู่จากเสื้อผ้าในตู้ของคุณ</span></span><span class="go">ขอเลย</span></button>`:'';
 const hasSample=S.items.some(i=>i.sample);
 $('#samp').innerHTML=hasSample?`<div class="samp"><span>ตอนนี้มีข้อมูลตัวอย่างอยู่ในตู้</span><button class="link" data-act="rm-sample">ลบตัวอย่าง</button></div>`:'';
 const GS=GI(),isC=S.group==='clothes';
@@ -482,15 +497,16 @@ if(btn.isConnected){btn.disabled=false;btn.innerHTML=old}
 function aiStyleForm(){
 let pref={};try{pref=JSON.parse(localStorage.getItem('wd-style')||'{}')}catch(e){}
 const radios=(nm,arr,def)=>`<div class="catpick" style="grid-template-columns:repeat(3,minmax(0,1fr))">${arr.map((o,n)=>`<label class="cp"><input type="radio" name="${nm}" value="${o[0]}" ${(def?def===o[0]:n===0)?'checked':''}>${ic(o[1])}<span>${o[0]}</span></label>`).join('')}</div>`;
-openSheet('ให้ AI จัดชุด',`<form id="fs">
+openSheet('ขอชุดวันนี้',`<form id="fs"><details class="opts"><summary>${ic('spark')}ปรับโอกาส อากาศ และสไตล์</summary>
 <span class="lb">วันนี้จะไป</span>${radios('occ',OCC,pref.occ)}
 <span class="lb">อากาศ</span>${radios('wea',WEA,pref.wea)}
 <label class="f" for="s-y">สไตล์ที่ชอบ (ไม่ใส่ก็ได้)</label><input id="s-y" name="style" maxlength="80" value="${esc(pref.style||'')}" placeholder="เช่น คลาสสิก, workwear, เรียบ ๆ">
 <label class="chk"><input type="checkbox" name="fresh" ${pref.fresh===false?'':'checked'}> เลี่ยงชิ้นที่ใส่ไปใน 3 วันที่ผ่านมา</label>
-<div class="acts"><button class="btn pri" type="submit" id="sgo">${ic('spark')}จัดชุดให้ 3 แบบ</button></div>
+<div class="acts"><button class="btn pri" type="submit" id="sgo">${ic('spark')}ขอชุดตามนี้</button></div></details>
 <div id="sres"></div></form>`);
-$('#fs').onsubmit=async ev=>{ev.preventDefault();
-const f=new FormData(ev.target);const occ=S2(f.get('occ')),wea=S2(f.get('wea')),style=S2(f.get('style')),fresh=!!f.get('fresh');
+let seen=[];
+$('#fs').onsubmit=async ev=>{ev&&ev.preventDefault&&ev.preventDefault();
+const f=new FormData($('#fs'));const occ=S2(f.get('occ')),wea=S2(f.get('wea')),style=S2(f.get('style')),fresh=!!f.get('fresh');
 try{localStorage.setItem('wd-style',JSON.stringify({occ,wea,style,fresh}))}catch(e){}
 const {m,last}=wearMap();const d3=new Date();d3.setDate(d3.getDate()-3);const lim=ymd(d3);
 const recent=new Set(S.outfits.filter(o=>o.date>=lim).flatMap(o=>o.items));
@@ -504,15 +520,17 @@ const prompt=`คุณเป็นสไตลิสต์ส่วนตัว
 ${lines}
 ตอบเป็น JSON อย่างเดียว ภาษาไทย รูปแบบ:
 {"outfits":[{"title":"ชื่อชุดสั้น ๆ","items":["id","id"],"why":"เหตุผล 1-2 ประโยค เรื่องสี ทรง และความเหมาะกับโอกาส"}]}
-ถ้าเสื้อผ้าในตู้ไม่พอจัดชุดที่ดี ให้จัดเท่าที่ได้ และบอกใน why ว่าควรมีอะไรเพิ่ม`;
-const b=$('#sgo');b.disabled=true;$('#sres').innerHTML='<p class="note" style="text-align:center;margin-top:14px">AI กำลังจัดชุด อาจใช้เวลาสักครู่...</p>';
+ถ้าเสื้อผ้าในตู้ไม่พอจัดชุดที่ดี ให้จัดเท่าที่ได้ และบอกใน why ว่าควรมีอะไรเพิ่ม${seen.length?`\nชุดที่เคยแนะนำไปแล้ว ห้ามซ้ำ ให้จับคู่ใหม่: ${seen.slice(-9).map(x=>x.join('+')).join(' ; ')}`:''}`;
+const b=$('#sgo');b.disabled=true;$('#fs details').open=false;$('#sres').innerHTML=`<div class="aiwait">${ic('spark')}<p>AI กำลังจับคู่ชุดจากตู้ของคุณ...</p></div>`;
 try{let r=await SMP.json(prompt);if(r&&!Array.isArray(r))r=r.outfits;
 lastSug=(Array.isArray(r)?r:[]).slice(0,3).map(x=>({title:S2(x&&x.title).slice(0,60)||'ชุดแนะนำ',why:S2(x&&x.why).slice(0,400),items:(Array.isArray(x&&x.items)?x.items:[]).map(String).filter(byId)})).filter(x=>x.items.length);
 if(!lastSug.length)throw{code:'invalid_json'};
-$('#sres').innerHTML=`<h2 style="margin-top:18px">ชุดที่ AI แนะนำ</h2>`+lastSug.map((x,n)=>`<div class="sug"><h3>${esc(x.title)}</h3><span class="mini">${x.items.map(id=>{const i=byId(id);return `<span><i>${thumb(i)}</i><em>${esc(i.name)}</em></span>`}).join('')}</span><p>${esc(x.why)}</p><button type="button" class="btn sec" data-act="use-sug" data-n="${n}">${ic('check')}ใส่ชุดนี้วันนี้</button></div>`).join('')+'<p class="note">กด "จัดชุดให้" อีกครั้งเพื่อขอแบบอื่น</p>';
+seen.push(...lastSug.map(x=>x.items));
+$('#sres').innerHTML=lastSug.map((x,n)=>`<div class="sug"><h3>${esc(x.title)}</h3><div class="look">${x.items.map(id=>{const i=byId(id);return `<figure><span>${thumb(i)}</span><figcaption>${esc(i.name)}<small>${esc(catName(i.cat))}</small></figcaption></figure>`}).join('')}</div><p>${esc(x.why)}</p><button type="button" class="btn pri" data-act="use-sug" data-n="${n}">${ic('check')}บันทึกเป็นชุดวันนี้</button></div>`).join('')+`<button type="submit" class="btn sec reshuf">${ic('repeat')}สุ่มใหม่</button>`;
 }catch(e){$('#sres').innerHTML=`<p class="note" style="margin-top:14px">${esc(aiErr(e))}</p>`}
 if(b.isConnected)b.disabled=false;
 };
+if(CL().length)$('#fs').onsubmit();
 }
 
 
@@ -536,7 +554,7 @@ if(S.view!=='money')lastItemsView=S.view;
 for(const v of VIEWS)$('#v-'+v[0]).hidden=S.view!==v[0];
 $('#groups').hidden=!(S.view==='closet'||S.view==='stats');renderGroups();
 const nb=v=>{const x=VIEWS.find(y=>y[0]===v[0]);return `<button data-view="${v[0]}" ${S.view===v[0]?'aria-current="page"':''}>${ic(v[2]||x[2])}${v[1]||x[1]}</button>`};
-$('#tabs').innerHTML=`<div class="nt">mYBase</div><div class="nh items">${ic('gother')}คลังของ</div>`+[['closet','ของทั้งหมด','gother'],['outfits'],['stats']].map(nb).join('')+`<div class="nh money">${ic('coin')}รายรับรายจ่าย</div>`+[['money','ภาพรวมและรายการ','coin']].map(nb).join('')+`<div class="nh misc">ตั้งค่า</div>`+[['backup','สำรองและนำเข้าข้อมูล','save']].map(nb).join('');
+$('#tabs').innerHTML=`<div class="nt">mYBase</div><div class="nh items">${ic('gother')}คลังของ</div>`+[['closet','ของทั้งหมด','gother'],['outfits'],['stats']].map(nb).join('')+`<button data-act="ai-style">${ic('spark')}ขอชุดวันนี้</button>`+`<div class="nh money">${ic('coin')}รายรับรายจ่าย</div>`+[['money','ภาพรวมและรายการ','coin']].map(nb).join('')+`<div class="nh misc">ตั้งค่า</div>`+[['backup','สำรองและนำเข้าข้อมูล','save']].map(nb).join('');
 const fab=$('#fab');
 if(S.view==='closet'){fab.hidden=!GI().length;fab.innerHTML=ic('plus')+'เพิ่ม'+gName(S.group);fab.dataset.act='add-item'}
 else if(S.view==='outfits'){fab.hidden=!S.outfits.length;fab.innerHTML=ic('plus')+'บันทึกชุดวันนี้';fab.dataset.act='add-outfit'}
@@ -729,7 +747,7 @@ else if(act==='sample')addSample();
 else if(act==='used'){S.used=!S.used;renderCloset()}
 else if(act==='ai-id')aiIdentify(a);
 else if(act==='verify')webVerify(a);
-else if(act==='ai-style')aiStyleForm();
+else if(act==='ai-style'){navOpen(false);aiStyleForm()}
 else if(act==='use-sug'){const x=lastSug[+a.dataset.n];if(x){closeSheet();outfitForm(null,today(),{items:x.items,note:x.title})}}
 else if(act==='m-prev'||act==='m-next'){const x=pd(stM+'-01');x.setMonth(x.getMonth()+(act==='m-prev'?-1:1));stM=ymd(x).slice(0,7);renderStats()}
 else if(act==='rm-sample')rmSample();
