@@ -24,6 +24,9 @@
 - อย่า commit token หรือไฟล์ `.dev.vars` ขึ้น GitHub
 
 ## 🚀 แก้แล้ว deploy ใหม่
+🔄 **Deploy อัตโนมัติ:** repo นี้เชื่อมกับ Cloudflare Workers Builds แล้ว push เข้า `main` เมื่อไหร่ บอตอัปเดตเอง (หน้าเว็บยังต้องรัน `npm run page`)
+
+หรือ deploy เองจากเครื่อง:
 ```bash
 npm install
 npx wrangler login          # เลือกบัญชี BOYDEV
