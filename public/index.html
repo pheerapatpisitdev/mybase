@@ -41,6 +41,16 @@ body.money{--denim:light-dark(#1f6b4a,#2a8a61);--soft:light-dark(#e2f3ea,#163326
 .menu-btn{background:rgba(255,255,255,.14);border:0;border-radius:12px;width:44px;height:44px;display:grid;place-items:center;color:#fff;flex:none}
 #brandIc svg{width:34px;height:34px;stroke-width:1.6}
 body.money .fab{background:var(--denim)}
+body.style{--denim:light-dark(#5a3ea6,#7457c9);--soft:light-dark(#efe9fc,#251d3d);--tab:light-dark(#5a3ea6,#c7b5ff)}
+body.style .fab{background:var(--denim)}
+nav.tabs .nh.style{background:#5a3ea6}
+body.style .today{background:radial-gradient(120% 140% at 100% 0%,#9b7bf0 0%,transparent 55%),linear-gradient(135deg,#3f2a80,#6446c0);box-shadow:0 10px 28px -12px rgba(63,42,128,.6)}
+body.style .today .go{color:#3f2a80}
+.today:disabled{opacity:.7}
+.ogrid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+.og{display:flex;flex-direction:column;gap:2px;background:none;border:0;padding:0;text-align:start}
+.og>span{display:grid;place-items:center;aspect-ratio:3/4;border-radius:14px;overflow:hidden;background:var(--soft);color:var(--tab)}.og>span img{width:100%;height:100%;object-fit:cover}.og>span svg{width:36px;height:36px}
+.og b{font-size:13px;margin-top:4px}.og small{font-size:12px;color:var(--mute);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .navov{position:fixed;inset:0;background:rgba(8,12,20,.45);z-index:29;display:none}
 body.navopen .navov{display:block}
 nav.tabs .nh{display:flex;align-items:center;gap:8px;font:600 15px Prompt,sans-serif;margin:16px 6px 6px;padding:8px 10px;border-radius:12px;color:#fff}
@@ -182,6 +192,7 @@ label.f,.lb{display:block;font-size:14px;color:var(--mute);margin:14px 0 5px}
 .look figure>span img{width:100%;height:100%;object-fit:cover}.look figure>span svg{width:40px;height:40px}
 .look figcaption{font-size:13px;line-height:1.3;margin-top:5px}.look figcaption small{display:block;color:var(--mute);font-size:12px}
 .reshuf{width:100%;margin-top:14px}
+.refs{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px}.refs span{position:relative;aspect-ratio:3/4;border-radius:12px;overflow:hidden;background:var(--soft)}.refs img{width:100%;height:100%;object-fit:cover}.refs button{position:absolute;top:4px;right:4px;width:30px;height:30px;border-radius:50%;border:0;background:rgba(0,0,0,.55);color:#fff;display:grid;place-items:center}.refs button svg{width:16px;height:16px}
 .btns2{display:grid;grid-template-columns:1fr 1fr;gap:8px}
 .tryon img{display:block;width:100%;max-width:420px;margin:4px auto 10px;border-radius:16px}
 .opts{border:1px solid var(--line);border-radius:14px;padding:4px 12px;margin-bottom:6px}.opts summary{display:flex;align-items:center;gap:8px;min-height:44px;cursor:pointer;color:var(--tab);font-weight:500}
@@ -237,12 +248,13 @@ label.f,.lb{display:block;font-size:14px;color:var(--mute);margin:14px 0 5px}
 <div id="grid"></div>
 </section>
 <section id="v-outfits" hidden>
-<div class="aib" id="aiban" hidden><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l1.8 5.2L19 10l-5.2 1.8L12 17l-1.8-5.2L5 10l5.2-1.8zM18.5 15.5l.8 2.2 2.2.8-2.2.8-.8 2.2-.8-2.2-2.2-.8 2.2-.8z"/></svg><div><b>ขอชุดวันนี้</b><span>AI จับคู่จากเสื้อผ้าในตู้ของคุณ ตามโอกาสและอากาศ</span></div><button class="btn" data-act="ai-style">ขอเลย</button></div>
+<div class="aib" id="aiban" hidden><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l1.8 5.2L19 10l-5.2 1.8L12 17l-1.8-5.2L5 10l5.2-1.8zM18.5 15.5l.8 2.2 2.2.8-2.2.8-.8 2.2-.8-2.2-2.2-.8 2.2-.8z"/></svg><div><b>ขอชุดวันนี้</b><span>AI จับคู่จากเสื้อผ้าในตู้ของคุณ ตามโอกาสและอากาศ</span></div><button class="btn" data-view-go="style">ขอเลย</button></div>
 <h2 style="margin-top:4px">7 วันล่าสุด</h2>
 <div class="week" id="week"></div>
 <h2>ชุดที่บันทึกไว้</h2>
 <div id="olist"></div>
 </section>
+<section id="v-style" hidden><div id="stylebox"></div><div id="stylemore"></div></section>
 <section id="v-money" hidden><div id="money"></div></section>
 <section id="v-stats" hidden><div id="stats"></div></section>
 <section id="v-backup" hidden class="bk">
@@ -378,8 +390,9 @@ function arm(btn,label,fn){if(btn.dataset.armed){fn();return}btn.dataset.armed=1
 
 function renderGroups(){$('#groups').innerHTML=GROUPS.map(g=>{const n=S.items.filter(i=>gOf(i)===g[0]).length;return `<button data-group="${g[0]}" aria-pressed="${S.group===g[0]}">${ic(g[2])}<span>${g[1]}</span><small>${n} ชิ้น</small></button>`}).join('')}
 function navOpen(o){document.body.classList.toggle('navopen',o);$('#menuBtn').setAttribute('aria-expanded',o);if(o){const c=$('#tabs [aria-current]');(c||$('#tabs button')).focus()}}
-function renderMode(){const mo=S.view==='money';document.body.classList.toggle('money',mo);$('#ptitle').textContent=mo?'รายรับรายจ่าย':S.view==='backup'?'ข้อมูล':'คลังของ';$('#brandIc').innerHTML=ic(mo?'coin':'gother');$('meta[name=theme-color]').setAttribute('content',mo?'#1f6b4a':'#24467a');$('#sub').textContent=mo?'ส่งสลิปหรือพิมพ์ เช่น กาแฟ 60 ในบอต Telegram ก็จดได้เลย':'ส่งรูปของเข้าบอต Telegram ก็บันทึกได้เลย'}
+function renderMode(){const mo=S.view==='money',st=S.view==='style'||S.view==='outfits';document.body.classList.toggle('money',mo);document.body.classList.toggle('style',st);$('#ptitle').textContent=mo?'รายรับรายจ่าย':st?'ขอชุดวันนี้':S.view==='backup'?'ข้อมูล':'คลังของ';$('#brandIc').innerHTML=ic(mo?'coin':st?'spark':'gother');$('meta[name=theme-color]').setAttribute('content',mo?'#1f6b4a':st?'#5a3ea6':'#24467a');$('#sub').textContent=mo?'ส่งสลิปหรือพิมพ์ เช่น กาแฟ 60 ในบอต Telegram ก็จดได้เลย':st?'AI จับคู่ชุดจากตู้ของคุณ และวาดรูปตอนใส่ให้ดู':'ส่งรูปของเข้าบอต Telegram ก็บันทึกได้เลย'}
 function renderHead(){
+if(S.view==='style'||S.view==='outfits'){$('#hs').innerHTML=[[S.outfits.length,'ชุดที่บันทึก'],[CL().length,'เสื้อผ้าในตู้'],[(PROF.photos||[]).length,'รูปอ้างอิง']].map(x=>`<div><b>${x[0]}</b><span>${x[1]}</span></div>`).join('');return}
 if(S.view==='money'){const r=monthMoney(today().slice(0,7)),bal=r.inc-r.exp;$('#hs').innerHTML=[[bahtX(r.inc),'รายรับเดือนนี้'],[bahtX(r.exp),'รายจ่ายเดือนนี้'],[(bal<0?'-':'')+bahtX(Math.abs(bal)),'คงเหลือ']].map(x=>`<div><b>${x[0]}</b><span>${x[1]}</span></div>`).join('');return}
 const mk=today().slice(0,7);
 const total=S.items.reduce((a,i)=>a+(i.price||0),0);
@@ -397,7 +410,7 @@ el.innerHTML=`<div class="bbar"><button class="btn sec" data-act="brands" aria-e
 function renderCloset(){
 const {m,last}=wearMap();
 renderBrands();
-$('#todaybox').innerHTML=S.group==='clothes'&&CL().length?`<button class="today" data-act="ai-style"><span class="ti">${ic('spark')}</span><span><b>ขอชุดวันนี้</b><span>AI จับคู่จากเสื้อผ้าในตู้ของคุณ</span></span><span class="go">ขอเลย</span></button>`:'';
+$('#todaybox').innerHTML=S.group==='clothes'&&CL().length?`<button class="today" data-view-go="style"><span class="ti">${ic('spark')}</span><span><b>ขอชุดวันนี้</b><span>AI จับคู่จากเสื้อผ้าในตู้ของคุณ</span></span><span class="go">ขอเลย</span></button>`:'';
 const hasSample=S.items.some(i=>i.sample);
 $('#samp').innerHTML=hasSample?`<div class="samp"><span>ตอนนี้มีข้อมูลตัวอย่างอยู่ในตู้</span><button class="link" data-act="rm-sample">ลบตัวอย่าง</button></div>`:'';
 const GS=GI(),isC=S.group==='clothes';
@@ -497,17 +510,24 @@ $('#aires').innerHTML=`<div class="res"><span class="tag">AI คาดเดา 
 }catch(e){$('#aires').innerHTML=`<p class="note">${esc(aiErr(e))}</p>`}
 if(btn.isConnected){btn.disabled=false;btn.innerHTML=old}
 }
-function aiStyleForm(){
+function renderStyle(){
+aiStyleForm($('#stylebox'));
+const last=[...S.outfits].sort((a,b)=>b.date.localeCompare(a.date)||b.created-a.created).slice(0,6);
+const P=PROF||{},refs=P.photos||[];
+$('#stylemore').innerHTML=`<div class="panel"><h2>ชุดที่บันทึกไว้ล่าสุด</h2>${last.length?`<div class="ogrid">${last.map(o=>{const its=o.items.map(byId).filter(Boolean);return `<button class="og" data-outfit="${esc(o.id)}"><span>${o.photo?`<img src="${esc(o.photo)}" alt="">`:its[0]?thumb(its[0]):ic('top')}</span><b>${esc(fdate(o.date))}</b><small>${esc(o.note||its.length+' ชิ้น')}</small></button>`}).join('')}</div><button class="btn sec" data-view-go="outfits" style="width:100%;margin-top:10px">${ic('cal')}ดูชุดทั้งหมด</button>`:'<p class="note">บันทึกชุดจากผลด้านบน แล้วจะขึ้นที่นี่</p>'}</div>
+<div class="panel"><h2>รูปร่างและรูปของฉัน</h2><p class="note" style="margin-top:0">${[P.gender==='male'?'ชาย':P.gender==='female'?'หญิง':'',P.height?P.height+' ซม.':'',P.weight?P.weight+' กก.':''].filter(Boolean).join(' · ')||'ยังไม่ได้ตั้งรูปร่าง'} · รูปอ้างอิง ${refs.length} รูป</p>${refs.length?`<div class="refs">${refs.slice(0,8).map(x=>`<span><img src="${esc(x)}" alt="รูปของฉัน"></span>`).join('')}</div>`:'<p class="note">ส่งรูปตัวเองเข้าบอตพร้อมคำว่า รูปผม หรือเพิ่มที่ปุ่มด้านล่าง</p>'}<button class="btn sec" data-act="profile" style="width:100%;margin-top:10px">${ic('user')}แก้รูปร่างและรูป</button></div>`;
+}
+function aiStyleForm(target){
 let pref={};try{pref=JSON.parse(localStorage.getItem('wd-style')||'{}')}catch(e){}
 const radios=(nm,arr,def)=>`<div class="catpick" style="grid-template-columns:repeat(3,minmax(0,1fr))">${arr.map((o,n)=>`<label class="cp"><input type="radio" name="${nm}" value="${o[0]}" ${(def?def===o[0]:n===0)?'checked':''}>${ic(o[1])}<span>${o[0]}</span></label>`).join('')}</div>`;
-openSheet('ขอชุดวันนี้',`<form id="fs"><details class="opts"><summary>${ic('spark')}ปรับโอกาส อากาศ และสไตล์</summary>
+const fhtml=`<form id="fs">${target?`<button type="submit" class="today" id="sgo2"><span class="ti">${ic('spark')}</span><span><b>ขอชุดวันนี้</b><span>AI จับคู่จากเสื้อผ้าในตู้ของคุณ</span></span><span class="go">ขอเลย</span></button>`:''}<details class="opts"><summary>${ic('spark')}ปรับโอกาส อากาศ และสไตล์</summary>
 <span class="lb">วันนี้จะไป</span>${radios('occ',OCC,pref.occ)}
 <span class="lb">อากาศ</span>${radios('wea',WEA,pref.wea)}
 <label class="f" for="s-y">สไตล์ที่ชอบ (ไม่ใส่ก็ได้)</label><input id="s-y" name="style" maxlength="80" value="${esc(pref.style||'')}" placeholder="เช่น คลาสสิก, workwear, เรียบ ๆ">
 <label class="chk"><input type="checkbox" name="fresh" ${pref.fresh===false?'':'checked'}> เลี่ยงชิ้นที่ใส่ไปใน 3 วันที่ผ่านมา</label>
 <div class="acts"><button class="btn pri" type="submit" id="sgo">${ic('spark')}ขอชุดตามนี้</button></div></details>
-<div id="sres"></div></form>`);
-let seen=[];
+<div id="sres"></div></form>`;
+if(target)target.innerHTML=fhtml;else openSheet('ขอชุดวันนี้',fhtml);
 $('#fs').onsubmit=async ev=>{ev&&ev.preventDefault&&ev.preventDefault();
 const f=new FormData($('#fs'));const occ=S2(f.get('occ')),wea=S2(f.get('wea')),style=S2(f.get('style')),fresh=!!f.get('fresh');
 try{localStorage.setItem('wd-style',JSON.stringify({occ,wea,style,fresh}))}catch(e){}
@@ -524,16 +544,22 @@ ${lines}
 ตอบเป็น JSON อย่างเดียว ภาษาไทย รูปแบบ:
 {"outfits":[{"title":"ชื่อชุดสั้น ๆ","items":["id","id"],"why":"เหตุผล 1-2 ประโยค เรื่องสี ทรง และความเหมาะกับโอกาส"}]}
 ถ้าเสื้อผ้าในตู้ไม่พอจัดชุดที่ดี ให้จัดเท่าที่ได้ และบอกใน why ว่าควรมีอะไรเพิ่ม${seen.length?`\nชุดที่เคยแนะนำไปแล้ว ห้ามซ้ำ ให้จับคู่ใหม่: ${seen.slice(-9).map(x=>x.join('+')).join(' ; ')}`:''}`;
-const b=$('#sgo');b.disabled=true;$('#fs details').open=false;$('#sres').innerHTML=`<div class="aiwait">${ic('spark')}<p>AI กำลังจับคู่ชุดจากตู้ของคุณ...</p></div>`;
+const b=$('#sgo');b.disabled=true;const b2=$('#sgo2');if(b2)b2.disabled=true;$('#fs details').open=false;$('#sres').innerHTML=`<div class="aiwait">${ic('spark')}<p>AI กำลังจับคู่ชุดจากตู้ของคุณ...</p></div>`;
 try{let r=await SMP.json(prompt);if(r&&!Array.isArray(r))r=r.outfits;
 lastSug=(Array.isArray(r)?r:[]).slice(0,3).map(x=>({title:S2(x&&x.title).slice(0,60)||'ชุดแนะนำ',why:S2(x&&x.why).slice(0,400),items:(Array.isArray(x&&x.items)?x.items:[]).map(String).filter(byId)})).filter(x=>x.items.length);
 if(!lastSug.length)throw{code:'invalid_json'};
 seen.push(...lastSug.map(x=>x.items));
-$('#sres').innerHTML=lastSug.map((x,n)=>`<div class="sug"><h3>${esc(x.title)}</h3><div class="look">${x.items.map(id=>{const i=byId(id);return `<figure><span>${thumb(i)}</span><figcaption>${esc(i.name)}<small>${esc(catName(i.cat))}</small></figcaption></figure>`}).join('')}</div><p>${esc(x.why)}</p><div class="tryon" id="try${n}">${x.tryon?`<img src="${esc(x.tryon)}" alt="รูปตอนใส่ชุดนี้">`:''}</div><div class="btns2"><button type="button" class="btn sec" data-act="tryon" data-n="${n}">${ic('user')}ดูตอนใส่</button><button type="button" class="btn pri" data-act="use-sug" data-n="${n}">${ic('check')}บันทึกเป็นชุดวันนี้</button></div></div>`).join('')+`<button type="submit" class="btn sec reshuf">${ic('repeat')}สุ่มใหม่</button><p class="note">ปุ่ม ดูตอนใส่ สร้างรูปด้วย Gemini ครั้งละ 1 รูป ใช้เครดิต Gemini ของคุณทุกครั้งที่กด${PROF.photo?'':' · ใส่รูปตัวเองได้ที่เมนู รูปร่างและรูปของฉัน หรือส่งรูปเข้าบอตพร้อมคำว่า รูปผม'}</p>`;
+drawSug();
 }catch(e){$('#sres').innerHTML=`<p class="note" style="margin-top:14px">${esc(aiErr(e))}</p>`}
-if(b.isConnected)b.disabled=false;
+if(b.isConnected)b.disabled=false;if(b2&&b2.isConnected)b2.disabled=false;
 };
-if(CL().length)$('#fs').onsubmit();
+if(lastSug.length)drawSug();
+else if(CL().length&&!target)$('#fs').onsubmit();
+if(!CL().length)$('#sres').innerHTML=`<div class="empty">${ic('top')}<h3>ยังไม่มีเสื้อผ้าในตู้</h3><p>เพิ่มเสื้อผ้าในคลังของก่อน แล้ว AI จะจับคู่ชุดให้</p></div>`;
+}
+let seen=[];
+function drawSug(){if(!$('#sres'))return;
+$('#sres').innerHTML=lastSug.map((x,n)=>`<div class="sug"><h3>${esc(x.title)}</h3><div class="look">${x.items.map(id=>{const i=byId(id);return `<figure><span>${thumb(i)}</span><figcaption>${esc(i.name)}<small>${esc(catName(i.cat))}</small></figcaption></figure>`}).join('')}</div><p>${esc(x.why)}</p><div class="tryon" id="try${n}">${x.tryon?`<img src="${esc(x.tryon)}" alt="รูปตอนใส่ชุดนี้">`:''}</div><div class="btns2"><button type="button" class="btn sec" data-act="tryon" data-n="${n}">${ic('user')}ดูตอนใส่</button><button type="button" class="btn pri" data-act="use-sug" data-n="${n}">${ic('check')}บันทึกเป็นชุดวันนี้</button></div></div>`).join('')+`<button type="submit" class="btn sec reshuf">${ic('repeat')}สุ่มใหม่</button><p class="note">ปุ่ม ดูตอนใส่ สร้างรูปด้วย Gemini ครั้งละ 1 รูป ใช้เครดิต Gemini ของคุณทุกครั้งที่กด${(PROF.photos||[]).length||PROF.photo?'':' · ใส่รูปตัวเองได้ที่เมนู รูปร่างและรูปของฉัน หรือส่งรูปเข้าบอตพร้อมคำว่า รูปผม'}</p>`;
 }
 
 
@@ -549,7 +575,7 @@ $('#usage').textContent=`ตอนนี้มีของ ${S.items.length} ช
 }
 
 
-const VIEWS=[['closet','คลังของ','gother'],['outfits','ชุดประจำวัน','cal'],['money','รายรับรายจ่าย','coin'],['stats','มูลค่า','chart'],['backup','ข้อมูล','save']];
+const VIEWS=[['closet','คลังของ','gother'],['style','ขอชุดวันนี้','spark'],['outfits','ชุดที่บันทึกไว้','cal'],['money','รายรับรายจ่าย','coin'],['stats','มูลค่า','chart'],['backup','ข้อมูล','save']];
 function render(){
 if(!KEY){lockOut();return}
 renderMode();renderHead();
@@ -557,13 +583,13 @@ if(S.view!=='money')lastItemsView=S.view;
 for(const v of VIEWS)$('#v-'+v[0]).hidden=S.view!==v[0];
 $('#groups').hidden=!(S.view==='closet'||S.view==='stats');renderGroups();
 const nb=v=>{const x=VIEWS.find(y=>y[0]===v[0]);return `<button data-view="${v[0]}" ${S.view===v[0]?'aria-current="page"':''}>${ic(v[2]||x[2])}${v[1]||x[1]}</button>`};
-$('#tabs').innerHTML=`<div class="nt">mYBase</div><div class="nh items">${ic('gother')}คลังของ</div>`+[['closet','ของทั้งหมด','gother'],['outfits'],['stats']].map(nb).join('')+`<button data-act="ai-style">${ic('spark')}ขอชุดวันนี้</button>`+`<div class="nh money">${ic('coin')}รายรับรายจ่าย</div>`+[['money','ภาพรวมและรายการ','coin']].map(nb).join('')+`<div class="nh misc">ตั้งค่า</div>`+`<button data-act="profile">${ic('user')}รูปร่างและรูปของฉัน</button>`+[['backup','สำรองและนำเข้าข้อมูล','save']].map(nb).join('');
+$('#tabs').innerHTML=`<div class="nt">mYBase</div><div class="nh items">${ic('gother')}คลังของ</div>`+[['closet','ของทั้งหมด','gother'],['stats']].map(nb).join('')+`<div class="nh style">${ic('spark')}ขอชุดวันนี้</div>`+[['style','จัดชุดวันนี้','spark'],['outfits']].map(nb).join('')+`<button data-act="profile">${ic('user')}รูปร่างและรูปของฉัน</button>`+`<div class="nh money">${ic('coin')}รายรับรายจ่าย</div>`+[['money','ภาพรวมและรายการ','coin']].map(nb).join('')+`<div class="nh misc">ตั้งค่า</div>`+[['backup','สำรองและนำเข้าข้อมูล','save']].map(nb).join('');
 const fab=$('#fab');
 if(S.view==='closet'){fab.hidden=!GI().length;fab.innerHTML=ic('plus')+'เพิ่ม'+gName(S.group);fab.dataset.act='add-item'}
 else if(S.view==='outfits'){fab.hidden=!S.outfits.length;fab.innerHTML=ic('plus')+'บันทึกชุดวันนี้';fab.dataset.act='add-outfit'}
 else if(S.view==='money'){fab.hidden=false;fab.innerHTML=ic('plus')+'จดรายการ';fab.dataset.act='add-money'}
 else fab.hidden=true;
-({closet:renderCloset,outfits:renderOutfits,money:renderMoney,stats:renderStats,backup:renderBackup})[S.view]();
+({closet:renderCloset,style:renderStyle,outfits:renderOutfits,money:renderMoney,stats:renderStats,backup:renderBackup})[S.view]();
 }
 function go(){const h=location.hash.slice(1);S.view=VIEWS.some(v=>v[0]===h)?h:'closet';render();window.scrollTo(0,0)}
 
@@ -668,12 +694,13 @@ function profileForm(){const p=PROF||{};
 openSheet('รูปร่างและรูปของฉัน',`<form id="fp"><p class="note" style="margin-top:0">ใช้สร้างรูปตอนใส่ชุด (ปุ่ม ดูตอนใส่) รูปเก็บเป็นส่วนตัว ส่งให้ Gemini เฉพาะตอนกดสร้างรูปเท่านั้น</p>
 <div class="row2"><div><label class="f" for="p-h">ส่วนสูง (ซม.)</label><input id="p-h" name="height" inputmode="decimal" value="${esc(p.height||'')}" placeholder="170"></div><div><label class="f" for="p-w">น้ำหนัก (กก.)</label><input id="p-w" name="weight" inputmode="decimal" value="${esc(p.weight||'')}" placeholder="80"></div></div>
 <span class="lb">เพศ</span><div class="catpick" style="grid-template-columns:repeat(3,minmax(0,1fr))">${[['male','ชาย'],['female','หญิง'],['','ไม่ระบุ']].map(g=>`<label class="cp"><input type="radio" name="gender" value="${g[0]}" ${(p.gender||'')===g[0]?'checked':''}>${ic('user')}<span>${g[1]}</span></label>`).join('')}</div>
-<span class="lb">รูปตัวเอง หน้าตรง เห็นเต็มตัว ได้ผลดีที่สุด</span>${pickHtml(p.photo||'','รูปตัวเอง')}
+${(p.photos||[]).length?`<span class="lb">รูปอ้างอิงที่มีอยู่ (3 รูปแรกใช้เป็นหลัก)</span><div class="refs" id="refs">${p.photos.map(x=>`<span><img src="${esc(x)}" alt="รูปของฉัน"><button type="button" data-rmref="${esc(x)}" aria-label="ลบรูปนี้">${ic('x')}</button></span>`).join('')}</div>`:''}<span class="lb">เพิ่มรูปตัวเอง หน้าตรง เห็นเต็มตัว ได้ผลดีที่สุด</span>${pickHtml('','รูปตัวเอง')}
 <p class="note">ส่งรูปเข้าบอต Telegram พร้อมพิมพ์คำว่า รูปผม ก็ได้</p>
 <div class="acts"><button class="btn pri" type="submit" id="psave">${ic('check')}บันทึก</button></div></form>`);
-bindPhoto(p.photo||'','รูปตัวเอง');
+bindPhoto('','รูปตัวเอง');let keep=[...(p.photos||[])];
+$('#fp').addEventListener('click',ev=>{const b=ev.target.closest('[data-rmref]');if(!b)return;keep=keep.filter(x=>x!==b.dataset.rmref);b.parentElement.remove()});
 $('#fp').onsubmit=async ev=>{ev.preventDefault();const f=new FormData(ev.target);const sb=$('#psave');sb.disabled=true;
-try{const d=await api('profile',{method:'PUT',body:JSON.stringify({height:f.get('height'),weight:f.get('weight'),gender:f.get('gender')||'',photo:curPhoto})});PROF=d.profile||PROF;closeSheet();toast('บันทึกรูปร่างและรูปแล้ว')}catch(e){sb.disabled=false;toast('บันทึกไม่สำเร็จ ลองใหม่อีกครั้ง')}};
+try{const d=await api('profile',{method:'PUT',body:JSON.stringify({height:f.get('height'),weight:f.get('weight'),gender:f.get('gender')||'',photos:keep,photo:curPhoto&&curPhoto.startsWith('data:')?curPhoto:''})});PROF=d.profile||PROF;closeSheet();render();toast('บันทึกรูปร่างและรูปแล้ว')}catch(e){sb.disabled=false;toast('บันทึกไม่สำเร็จ ลองใหม่อีกครั้ง')}};
 }
 function setGC(g,c){const f=$('#fi');if(!f)return;const gi=f.querySelector(`input[name="group"][value="${g}"]`);if(gi)gi.checked=true;
 $('#cpick').innerHTML=gCats(g).map(x=>`<label class="cp"><input type="radio" name="cat" value="${x[0]}" ${c===x[0]?'checked':''}>${ic(x[0])}<span>${x[1]}</span></label>`).join('');
@@ -766,7 +793,7 @@ else if(act==='sample')addSample();
 else if(act==='used'){S.used=!S.used;renderCloset()}
 else if(act==='ai-id')aiIdentify(a);
 else if(act==='verify')webVerify(a);
-else if(act==='ai-style'){navOpen(false);aiStyleForm()}
+else if(act==='ai-style'){navOpen(false);location.hash='style'}
 else if(act==='use-sug'){const x=lastSug[+a.dataset.n];if(x){closeSheet();outfitForm(null,today(),{items:x.items,note:x.title,photo:x.tryon||''})}}
 else if(act==='tryon')tryOn(a);
 else if(act==='profile'){navOpen(false);profileForm()}
