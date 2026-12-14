@@ -284,6 +284,7 @@ const HELP = `วิธีใช้ 👇
 ✏️ หลังบันทึก พิมพ์แก้ชิ้นล่าสุดได้ เช่น <code>590</code> · <code>ยี่ห้อ Levi's</code> · <code>รุ่น 501</code> · <code>สี น้ำเงิน</code> · <code>ร้าน ตลาดนัด</code> · <code>ชื่อ ยีนส์ตัวโปรด</code> · <code>มือสอง 8</code>
 🔌 อุปกรณ์ไฟฟ้าใส่เพิ่มได้ <code>ซีเรียล ABC123</code> · <code>ประกัน 2027-06-30</code>
 🌐 /web เปิดหน้า mYBase
+💬 ถามบอตได้ทุกเรื่อง เช่น <code>มีเสื้อเชิ้ตกี่ตัว</code> · <code>พรุ่งนี้ไปประชุมควรใส่อะไรดี</code> บอตใช้ข้อมูลของและชุดของคุณตอบ /new เริ่มคุยเรื่องใหม่
 ❓ /help ดูวิธีใช้`;
 
 async function onUpdate(env, u, origin) {
@@ -363,6 +364,7 @@ async function onUpdate(env, u, origin) {
 
   const text = (msg.text || '').trim();
   if (/^\/start|^\/help/.test(text)) { await say(env, chat, HELP); return; }
+  if (/^\/(?:new|clear|ล้างแชท)/.test(text)) { await env.DB.prepare('DELETE FROM kv WHERE k=?').bind('chat:' + chat).run(); await say(env, chat, '🧹 ล้างบทสนทนาแล้ว เริ่มคุยเรื่องใหม่ได้เลย'); return; }
   if (/^\/money|^\/สรุป/.test(text)) { await say(env, chat, 'mYBase ไม่มีรายรับรายจ่ายแล้ว ตอนนี้เก็บเฉพาะเสื้อผ้าและสิ่งของ\n\n' + HELP); return; }
   if (/^\/web|^\/key/.test(text)) { await say(env, chat, `🔗 <a href="${await pageLink(env, origin)}">เปิดหน้า mYBase</a>`); return; }
 
@@ -412,13 +414,69 @@ async function onUpdate(env, u, origin) {
   if (text) {
     const p = await env.DB.prepare('SELECT item_id, created FROM pending WHERE chat_id=?').bind(String(chat)).first();
     const fresh = p && !String(p.item_id).startsWith('mo_') && Date.now() - p.created < 30 * 60e3;
-    if (!fresh && !ITEM_LABEL.test(text)) { await say(env, chat, 'จะเพิ่มของ พิมพ์ขึ้นต้นด้วย <b>เพิ่ม</b> เช่น <code>เพิ่ม ทีวี Samsung 55 นิ้ว 15900</code> หรือส่งรูปของมาได้เลย\nจะแก้ของชิ้นล่าสุด พิมพ์ เช่น <code>ราคา 590</code> หรือ <code>ยี่ห้อ Uniqlo</code>'); return; }
-    await editItem(env, chat, text, p);
+    const question = QUESTION.test(text);
+    // an edit of the last item: a label like "ยี่ห้อ Uniqlo", or a bare price right after saving; everything else is a free chat with the AI
+    if (p && !question && (ITEM_LABEL.test(text) || (fresh && /^\s*(?:฿\s*)?\d[\d,]*(?:\.\d+)?\s*(?:บาท|฿)?\s*$/.test(text)))) { await editItem(env, chat, text, p); return; }
+    await tg(env, 'sendChatAction', { chat_id: chat, action: 'typing' });
+    await chatAI(env, chat, text);
     return;
   }
   await say(env, chat, HELP);
 }
 
+const QUESTION = /[?？]|ไหม|มั้ย|อะไร|เท่าไหร่|เท่าไร|กี่|ยังไง|อย่างไร|ทำไม|ไหน|ใคร|เมื่อไหร่|หรือเปล่า|รึเปล่า|ช่วย|แนะนำ|บอก/;
+// ---- free chat: any question, with the user's items and outfits as context; a short history in kv chat:<id> ----
+async function wardrobeContext(env) {
+  const [a, b] = await env.DB.batch([env.DB.prepare('SELECT data FROM items'), env.DB.prepare('SELECT data FROM outfits')]);
+  const items = a.results.map(r => JSON.parse(r.data)).filter(i => !i.sample), outs = b.results.map(r => JSON.parse(r.data)).filter(o => !o.sample);
+  const byId = Object.fromEntries(items.map(i => [i.id, i]));
+  const sum = arr => arr.reduce((t, i) => t + (+i.price || 0), 0);
+  const lines = [`วันนี้ ${todayTH()} (เวลาไทย)`, `ของทั้งหมด ${items.length} ชิ้น มูลค่ารวม ${baht(sum(items))}`];
+  for (const [g, v] of Object.entries(GROUPS)) { const gi = items.filter(i => groupOf(i) === g); lines.push(`- ${v.name}: ${gi.length} ชิ้น มูลค่า ${baht(sum(gi))}`); }
+  lines.push('', 'รายการของ (ชื่อ | กลุ่ม › หมวด | ยี่ห้อ | รุ่น | สี | ราคา | วันที่ซื้อ | มือหนึ่ง/มือสอง | ใส่แล้วกี่ครั้ง):');
+  const worn = {}; for (const o of outs) for (const id of o.items || []) worn[id] = (worn[id] || 0) + 1;
+  for (const i of items.sort((x, y) => (y.date || '').localeCompare(x.date || ''))) lines.push([i.name, `${GROUPS[groupOf(i)].name} › ${CATS[i.cat] || 'อื่น ๆ'}`, i.brand, i.model, i.color, i.price ? baht(i.price) : 'ไม่ใส่ราคา', i.date, i.hand === 'used' ? `มือสอง สภาพ ${i.cond || 10}/10` : 'มือหนึ่ง', groupOf(i) === 'clothes' ? `ใส่ ${worn[i.id] || 0} ครั้ง` : ''].filter(Boolean).join(' | '));
+  lines.push('', `ชุดที่บันทึกไว้ ${outs.length} ชุด (ล่าสุดก่อน):`);
+  for (const o of outs.sort((x, y) => (y.date || '').localeCompare(x.date || '')).slice(0, 40)) lines.push(`- ${o.date}: ${(o.items || []).map(id => byId[id] ? byId[id].name : '').filter(Boolean).join(' + ')}${o.note ? ' (' + o.note + ')' : ''}`);
+  return lines.join('\n').slice(0, 60000);
+}
+const CHAT_RULES = `คุณคือผู้ช่วยในบอต Telegram ชื่อ mYBase ของเจ้าของคนเดียว คุยภาษาไทยเป็นกันเอง ตอบสั้นกระชับแบบแชท
+ตอบได้ทุกเรื่องที่เจ้าของถาม ถ้าเป็นเรื่องของ เสื้อผ้า หรือชุดของเขา ให้ใช้ข้อมูลในคลังด้านล่างเท่านั้น ห้ามแต่งของที่ไม่มีในรายการ ถ้าข้อมูลไม่พอให้บอกตรง ๆ
+คุณแก้หรือเพิ่มข้อมูลเองไม่ได้ ถ้าเขาอยากเพิ่มของ บอกให้พิมพ์ขึ้นต้นด้วย "เพิ่ม" หรือส่งรูปมา ถ้าอยากแก้ชิ้นล่าสุด พิมพ์ เช่น "ยี่ห้อ Uniqlo" หรือแก้ในหน้าเว็บ (/web)
+mYBase ไม่มีเรื่องรายรับรายจ่ายแล้ว ราคาของคือมูลค่าของที่มี
+เขียนเป็นข้อความธรรมดา ไม่ใช้ markdown ไม่ใช้เครื่องหมาย * หรือ # ใช้ขึ้นบรรทัดใหม่และอีโมจิได้นิดหน่อย`;
+async function chatAI(env, chat, text) {
+  let hist = []; try { const raw = JSON.parse(await kvGet(env, 'chat:' + chat) || '{}'); if (Date.now() - (raw.at || 0) < 6 * 3600e3) hist = raw.h || []; } catch (e) {}
+  const ctx = await wardrobeContext(env);
+  const system = CHAT_RULES + '\n\nข้อมูลในคลังของเจ้าของ:\n' + ctx;
+  const turns = [...hist, { role: 'user', text: text.slice(0, 2000) }];
+  let answer = '', by = '';
+  if (env.GEMINI_API_KEY) {
+    const model = String(env.GEMINI_MODEL || 'gemini-3.8-flash').replace(/[^\w.\-]/g, '');
+    for (let i = 0; i < 3 && !answer; i++) {
+      try {
+        const r = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`, { method: 'POST', headers: { 'content-type': 'application/json', 'x-goog-api-key': env.GEMINI_API_KEY },
+          body: JSON.stringify({ systemInstruction: { parts: [{ text: system }] }, contents: turns.map(t => ({ role: t.role === 'user' ? 'user' : 'model', parts: [{ text: t.text }] })), generationConfig: { maxOutputTokens: 2048, thinkingConfig: { thinkingLevel: 'low' } } }) });
+        if (!r.ok) { if (![429, 500, 502, 503, 504].includes(r.status)) break; await sleep(1500 * 2 ** i); continue; }
+        const d = await r.json();
+        answer = ((d.candidates && d.candidates[0] && d.candidates[0].content && d.candidates[0].content.parts) || []).filter(x => !x.thought).map(x => x.text || '').join('').trim();
+        if (answer) by = 'gemini';
+      } catch (e) { console.log('chat gemini', String(e && e.message).slice(0, 60)); }
+    }
+  }
+  if (!answer) {
+    try {
+      const out = await env.AI.run(MODEL, { messages: [{ role: 'system', content: system }, ...turns.map(t => ({ role: t.role === 'user' ? 'user' : 'assistant', content: t.text }))], max_completion_tokens: 1200, temperature: 0.5, chat_template_kwargs: { enable_thinking: false } });
+      answer = String(out && out.choices ? out.choices[0].message.content : (out && out.response) || '').trim(); if (answer) by = 'gemma';
+    } catch (e) { console.log('chat gemma', String(e && e.message).slice(0, 60)); }
+  }
+  if (!answer) { await say(env, chat, '⚠️ ตอนนี้ AI ตอบไม่ได้ ลองถามใหม่อีกสักครู่ครับ'); return; }
+  answer = answer.replace(/\*\*(.+?)\*\*/g, '$1').replace(/^#+\s*/gm, '').slice(0, 3800);
+  await say(env, chat, h(answer));
+  const h2 = [...turns, { role: 'model', text: answer.slice(0, 1500) }].slice(-12);
+  await kvSet(env, 'chat:' + chat, JSON.stringify({ at: Date.now(), h: h2 }));
+  await kvSet(env, 'ai_last', JSON.stringify({ by, at: Date.now(), kind: 'chat' }));
+}
 async function addProfilePhoto(env, chat, path) {
   const prof = await getProfile(env);
   prof.photos.unshift(path);
@@ -492,16 +550,16 @@ async function editItem(env, chat, text, p) {
   await say(env, chat, `✏️ แก้แล้ว\n\n${summary(it)}`, { reply_markup: itemKeyboard(it) });
 }
 
-const BOT_COMMANDS = [{ command: 'web', description: 'เปิดหน้า mYBase' }, { command: 'help', description: 'วิธีใช้' }];
-const BOT_SHORT = 'เก็บข้อมูลเสื้อผ้า อุปกรณ์ไฟฟ้า และของใช้ ส่งรูปหรือพิมพ์ เพิ่ม ตามด้วยชื่อของ';
-const BOT_DESC = 'mYBase แอปส่วนตัว ส่งรูปเสื้อผ้า อุปกรณ์ไฟฟ้า หรือของใช้ทั่วไปมาได้เลย หรือพิมพ์ เพิ่ม ตามด้วยชื่อของ AI จะช่วยแยกกลุ่ม หมวด ยี่ห้อ และรุ่นให้ ดูทั้งหมดในหน้าเว็บด้วย /web';
+const BOT_COMMANDS = [{ command: 'web', description: 'เปิดหน้า mYBase' }, { command: 'new', description: 'เริ่มคุยเรื่องใหม่กับ AI' }, { command: 'help', description: 'วิธีใช้' }];
+const BOT_SHORT = 'เก็บข้อมูลเสื้อผ้า อุปกรณ์ไฟฟ้า และของใช้ ส่งรูป พิมพ์ เพิ่ม ตามด้วยชื่อของ หรือถามอะไรก็ได้';
+const BOT_DESC = 'mYBase แอปส่วนตัว ส่งรูปเสื้อผ้า อุปกรณ์ไฟฟ้า หรือของใช้ทั่วไปมาได้เลย หรือพิมพ์ เพิ่ม ตามด้วยชื่อของ AI จะช่วยแยกกลุ่ม หมวด ยี่ห้อ และรุ่นให้ ถามเรื่องของและชุดของคุณ หรือเรื่องอื่นได้อิสระ ดูทั้งหมดในหน้าเว็บด้วย /web';
 // the commands and descriptions changed when the income/expense part was removed (14 Dec); push them once
 async function ensureBotText(env) {
-  if (await kvGet(env, 'bot_text') === '2') return;
+  if (await kvGet(env, 'bot_text') === '3') return;
   const a = await tg(env, 'setMyCommands', { commands: BOT_COMMANDS });
   await tg(env, 'setMyShortDescription', { short_description: BOT_SHORT });
   await tg(env, 'setMyDescription', { description: BOT_DESC });
-  if (a && a.ok) await kvSet(env, 'bot_text', '2');
+  if (a && a.ok) await kvSet(env, 'bot_text', '3');
 }
 // one-time rename of the bot's display name/description (the @username can't be changed by API)
 async function ensureBotProfile(env) {
