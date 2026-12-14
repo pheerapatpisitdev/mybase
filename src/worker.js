@@ -1,5 +1,5 @@
 import PAGE from '../public/index.html';
-import { S2, parseCaption, textPrice, ITEM_LABEL, parseMoney, noAcct, slipWhen } from './parse.js';
+import { S2, parseCaption, textPrice, ITEM_LABEL } from './parse.js';
 // Wardrobe bot + API (Cloudflare Worker). Bindings: DB (D1), AI (Workers AI). Secret: TELEGRAM_BOT_TOKEN
 const MODEL = '@cf/google/gemma-4-26b-a4b-it';
 // Groups drive everything: add a new group here (name, icon, cats) and the bot + page pick it up.
@@ -16,35 +16,6 @@ const CAT_ICON = { top: '👕', shirt: '👔', bottom: '🩳', jeans: '👖', dr
   phone: '📱', computer: '💻', tablet: '📲', camera: '📷', audio: '🎧', wearable: '⌚', appliance: '🔌', gadget: '🔋', eother: '🔧',
   home: '🏠', kitchen: '🍳', personal: '🧴', tools: '🛠️', sport: '⚽', books: '📚', gother: '📦' };
 const APP_NAME = 'mYBase';
-// Income / expense (รายรับรายจ่าย). A separate ledger: item prices are only the value of what you own and are never counted here.
-const MONEY = {
-  expense: { name: 'รายจ่าย', icon: '💸', cats: { food: 'อาหาร/เครื่องดื่ม', transport: 'เดินทาง', shopping: 'ช้อปปิ้ง', bills: 'ค่าบ้าน/น้ำไฟ/โทรศัพท์', insurance: 'ประกัน', debt: 'ผ่อน/ชำระหนี้', transfer: 'โอนให้คน', health: 'สุขภาพ', fun: 'บันเทิง/ท่องเที่ยว', family: 'ครอบครัว/ทำบุญ', work: 'งาน/ธุรกิจ', xother: 'อื่น ๆ' } },
-  income: { name: 'รายรับ', icon: '💰', cats: { salary: 'เงินเดือน', sales: 'ขายของ/รายได้ธุรกิจ', bonus: 'โบนัส/ของขวัญ', refund: 'เงินคืน', invest: 'ดอกเบี้ย/ลงทุน', iother: 'อื่น ๆ' } },
-};
-const MCAT_ICON = { food: '🍜', transport: '🚗', shopping: '🛍️', bills: '🧾', insurance: '🛡️', debt: '💳', transfer: '👤', health: '💊', fun: '🎬', family: '👪', work: '🗂️', xother: '📌', salary: '💼', sales: '🏷️', bonus: '🎁', refund: '↩️', invest: '📈', iother: '💰', items: '📦' };
-const MKW = [
-  ['insurance', /ประกัน|insurance|axa|แอกซ่า|allianz|อลิอันซ์|เมืองไทยประกัน|\baia\b|เอไอเอ|fwd|ไทยประกัน|tokio marine|วิริยะ/i],
-  ['debt', /ผ่อน|สินเชื่อ|ลีสซิ่ง|บัตรเครดิต|ชำระหนี้|เงินเทอร์โบ|เงินติดล้อ|ศรีสวัสดิ์|loan|leasing|credit card|\bktc\b|aeon|อิออน|กรุงศรีออโต้|ไทยเอซ/i],
-  ['bills', /ค่าไฟ|ค่าน้ำ|ค่าเน็ต|อินเทอร์เน็ต|ค่าโทร|ค่าเช่า|ค่าบ้าน|ค่าห้อง|บิล|ค่าส่วนกลาง|เติมเงิน|ดีแทค|dtac|\bais\b|เอไอเอส|ทรูมูฟ|truemove|true online|3bb|การไฟฟ้า|การประปา|\bmea\b|\bpea\b/i],
-  ['food', /กาแฟ|ข้าว|อาหาร|ก๋วยเตี๋ยว|ชานม|ขนม|เครื่องดื่ม|มื้อ|เบียร์|ส้มตำ|หมูกระทะ|ชาบู|บุฟเฟ่ต์|เวนดิ้ง|vending|ตู้กด|grab ?food|lineman|foodpanda|coffee|starbucks|cafe|คาเฟ่|ร้านอาหาร|\bmk\b|kfc|mcdonald|แมคโดนัลด์/i],
-  ['transport', /แท็กซี่|taxi|grab|bolt|รถไฟ|bts|mrt|น้ำมัน|ทางด่วน|จอดรถ|รถเมล์|วิน|เครื่องบิน|ตั๋ว|ค่ารถ/i],
-  ['health', /(?:^|\s)ยา(?:\s|$)|ร้านยา|ค่ายา|ร้านขายยา|เภสัช|หมอ|โรงพยาบาล|คลินิก|ฟิตเนส|ทำฟัน|นวด|pharmacy|hospital|clinic/i],
-  ['fun', /หนัง|netflix|spotify|youtube|disney|เกม|เที่ยว|โรงแรม|คอนเสิร์ต/i],
-  ['shopping', /shopee|lazada|ช้อป|เซเว่น|7-?11|ห้าง|ตลาด|ซื้อ|อิคาโนะ|ikea|ikano|h&m|hthai|uniqlo|zara|central|เซ็นทรัล|โลตัส|lotus|บิ๊กซี|big ?c|makro|แม็คโคร|ร้าน|truemoney/i],
-  ['family', /แม่|พ่อ|ลูก|ทำบุญ|บริจาค|วัด/i],
-  ['salary', /เงินเดือน|salary/i], ['bonus', /โบนัส|ของขวัญ|อั่งเปา|รางวัล/i], ['refund', /คืนเงิน|เงินคืน|refund|cashback/i],
-  ['invest', /ดอกเบี้ย|ปันผล|หุ้น|กองทุน/i], ['sales', /ขาย|ลูกค้า|ค่าจ้าง|ค่าคอม|ค่าแรง/i],
-];
-const PERSON = /^(?:นาย|นาง|น\.ส\.|นางสาว|ด\.ช\.|ด\.ญ\.|mr\.?|mrs\.?|ms\.?|miss)\s*\S/i;
-const kwMatch = (type, text, skip) => { for (const [c, re] of MKW) if (MONEY[type].cats[c] && c !== skip && re.test(text || '')) return c; return ''; };
-// category: keywords in the user's own note, then keywords in a company payee, then the AI's pick, then a person payee = transfer
-const kwCat = (type, text, payee, aiCat) => {
-  const p = String(payee || '').trim(), person = PERSON.test(p);
-  return kwMatch(type, text) || (!person && p ? kwMatch(type, p, 'family') : '') || (aiCat && MONEY[type].cats[aiCat] && aiCat !== mOther(type) ? aiCat : '') || (type === 'expense' && person ? 'transfer' : '');
-};
-const mOther = type => type === 'income' ? 'iother' : 'xother';
-const mcatName = e => MONEY[e.type].cats[e.cat] || 'อื่น ๆ';
-const bahtX = n => '฿' + (+n || 0).toLocaleString('en-US', { maximumFractionDigits: 2 });
 
 const json = (d, s = 200) => new Response(JSON.stringify(d), { status: s, headers: { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store' } });
 const rid = (n = 16) => [...crypto.getRandomValues(new Uint8Array(n))].map(b => b.toString(16).padStart(2, '0')).join('');
@@ -119,26 +90,6 @@ async function probeGemini(env) {
   if (Date.now() - (st.at || 0) < (st.ok ? 24 * 3600e3 : 5 * 60e3)) return;
   try { const r = await geminiJSON(env, 'ทดสอบการเชื่อมต่อ ตอบเป็น JSON อย่างเดียว: {"ok":true,"say":"สวัสดี"}', null); await kvSet(env, 'gemini_probe', JSON.stringify({ ok: !!(r && r.ok), at: Date.now(), say: S2(r && r.say).slice(0, 20) })); }
   catch (e) { await kvSet(env, 'gemini_probe', JSON.stringify({ ok: false, at: Date.now(), err: String(e && e.message || e).slice(0, 60) })); }
-}
-// re-read slips listed in kv 'reread' (ids), one at a time; only date/time (and amount when missing, category when 'other') are updated
-async function rereadSlips(env) {
-  let ids = []; try { ids = JSON.parse(await kvGet(env, 'reread') || '[]'); } catch (e) {}
-  const t0 = Date.now();
-  while (ids.length && Date.now() - t0 < 15000) { // the rest waits for the next run (cron, every minute)
-    const id = ids[0];
-    try {
-      const e = await getMoney(env, id), img = e && e.photo && await photoBytes(env, e.photo);
-      if (img) {
-        const a = await aiRead(env, IDENTIFY(''), img); const r = a.data || {};
-        const w = slipWhen({ ...r, ref: e.ref || r.ref }, e.created || Date.now());
-        e.date = w.date; e.time = w.time; e.date_from = w.from; e.ai_by = a.by; e.reread_at = Date.now();
-        const amt = parseFloat(String(r.amount ?? '').replace(/[^\d.]/g, '')); if (!(e.amount > 0) && amt > 0) e.amount = amt;
-        if (e.cat === mOther(e.type)) e.cat = kwCat(e.type, e.note, e.payee, S2(r.money_cat)) || e.cat;
-        await putRow(env, 'money', e);
-      }
-    } catch (err) { console.log('reread', id, String(err && err.message).slice(0, 60)); }
-    ids.shift(); await kvSet(env, 'reread', JSON.stringify(ids));
-  }
 }
 /* ---------------- Try-on images (Gemini image model, only when the user presses the button) ---------------- */
 const isClothes = it => (GROUPS[it.group] ? it.group : (GROUP_OF[it.cat] || 'clothes')) === 'clothes';
@@ -218,9 +169,9 @@ ${CAT_LIST}
 หลักเลือกกลุ่ม: เสื้อผ้า รองเท้า กระเป๋า เครื่องประดับ ใช้ clothes / ของที่ใช้ไฟฟ้าหรือแบตเตอรี่ รวมสายชาร์จ เคส อุปกรณ์เสริมของอุปกรณ์ไฟฟ้า ใช้ elec / ของอื่นทั้งหมด ใช้ goods
 หลักเลือกหมวดเสื้อผ้า: เสื้อสูท เบลเซอร์ หรือชุดสูททั้งชุด ใช้ suit กางเกงยีนส์ใช้ jeans แต่แจ็กเก็ตยีนส์ใช้ outer เสื้อเชิ้ตที่มีปกและกระดุมผ่าหน้าใช้ shirt เนกไทใช้ tie หมวกทุกแบบใช้ hat เข็มขัดใช้ belt นาฬิกาอัจฉริยะใช้ wearable ส่วนนาฬิกาธรรมดาใช้ acc
 ตอบเป็น JSON อย่างเดียว ภาษาไทย (ชื่อยี่ห้อและรุ่นเขียนตามต้นฉบับ) รูปแบบ:
-{"kind":"item|slip|person|unsure","name":"ชื่อสั้น ๆ เช่น แจ็กเก็ตยีนส์ทรง Type 1 หรือ iPhone 15 Pro สีดำ","group":"clothes|elec|goods","cat":"รหัสหมวดจากรายการด้านบน","brand":"หรือ null","model":"หรือ null","color":"สี","material":"เนื้อผ้า (เฉพาะเสื้อผ้า) หรือ null","style":"สไตล์ (เฉพาะเสื้อผ้า) หรือ null","serial_seen":"หมายเลขซีเรียลถ้าเห็นชัดบนป้าย กล่อง หรือหน้าจอ ไม่งั้น null","details":"2-3 ประโยค บรรยายรูปทรง จุดเด่น และการใช้งาน","confidence":"สูง|กลาง|ต่ำ","price_seen":ตัวเลขราคาที่เห็นชัดในรูป เช่น ป้ายราคาหรือหน้าร้านค้าออนไลน์ ถ้าไม่เห็นใส่ null,"currency":"สกุลเงินของราคานั้น เช่น THB USD JPY หรือ null","amount":ยอดเงินในสลิปเป็นตัวเลข หรือ null,"slip_date":"วันที่ทำรายการในสลิป แปลงเป็น ค.ศ. YYYY-MM-DD (สลิปไทยใช้ พ.ศ. และเดือนย่อ เช่น 9 ธ.ค. 69 = 2026-12-09, 11 ธ.ค. 2569 = 2026-12-11) อ่านจากบรรทัดวันที่/เวลาเท่านั้น ห้ามเดา ถ้าอ่านไม่ชัดใส่ null","slip_time":"HH:MM หรือ null","payee":"ชื่อผู้รับเงิน หรือ null","payer":"ชื่อผู้โอน หรือ null","bank":"ธนาคารหรือแอปที่ออกสลิป หรือ null","ref":"เลขที่รายการ/เลขอ้างอิง หรือ null","direction":"out ถ้าเป็นการจ่ายหรือโอนออก in ถ้าเป็นเงินเข้า","money_cat":"ถ้าเป็นสลิปจ่ายเงิน เลือกหนึ่งรหัส: ${Object.entries(MONEY.expense.cats).map(([c, n]) => c + '=' + n).join(', ')} (โอนให้บุคคลที่มีคำนำหน้า นาย นาง น.ส. ใช้ transfer ถ้าไม่รู้ว่าโอนเพื่ออะไร เบี้ยประกันใช้ insurance บริษัทสินเชื่อ/บัตรเครดิตใช้ debt เติมเงินมือถือใช้ bills)"}
+{"kind":"item|slip|person|unsure","name":"ชื่อสั้น ๆ เช่น แจ็กเก็ตยีนส์ทรง Type 1 หรือ iPhone 15 Pro สีดำ","group":"clothes|elec|goods","cat":"รหัสหมวดจากรายการด้านบน","brand":"หรือ null","model":"หรือ null","color":"สี","material":"เนื้อผ้า (เฉพาะเสื้อผ้า) หรือ null","style":"สไตล์ (เฉพาะเสื้อผ้า) หรือ null","serial_seen":"หมายเลขซีเรียลถ้าเห็นชัดบนป้าย กล่อง หรือหน้าจอ ไม่งั้น null","details":"2-3 ประโยค บรรยายรูปทรง จุดเด่น และการใช้งาน","confidence":"สูง|กลาง|ต่ำ","price_seen":ตัวเลขราคาที่เห็นชัดในรูป เช่น ป้ายราคาหรือหน้าร้านค้าออนไลน์ ถ้าไม่เห็นใส่ null,"currency":"สกุลเงินของราคานั้น เช่น THB USD JPY หรือ null"}
 เรื่องราคา: ใส่เฉพาะเมื่อเห็นตัวเลขราคาในรูปชัด ๆ ห้ามเดาราคาจากยี่ห้อหรือรุ่น
-เรื่องสลิป: ถ้าเป็นสิ่งของให้ช่องของสลิปเป็น null ถ้าเป็นสลิปให้ช่องของสิ่งของเป็น null ถ้าไม่แน่ใจให้กรอกทั้งสองแบบ ห้ามใส่เลขบัญชี เลขพร้อมเพย์ หรือเบอร์โทรในช่องใดเลย แม้จะถูกปิดบางส่วน`;
+เรื่องสลิป: ถ้าเป็นสลิปโอนเงิน ให้ตอบแค่ kind=slip ไม่ต้องอ่านรายละเอียดในสลิป`;
 
 /* ---------------- Web lookup (Tavily keyless, optional TAVILY_API_KEY) ---------------- */
 const CAT_EN = { top: 'shirt top', shirt: 'shirt', bottom: 'pants', jeans: 'jeans', dress: 'dress', outer: 'jacket', suit: 'suit blazer', tie: 'necktie', hat: 'hat cap', belt: 'belt', shoes: 'shoes', bag: 'bag', acc: 'accessory', other: '', phone: 'smartphone', computer: 'laptop computer', tablet: 'tablet', camera: 'camera', audio: 'headphones speaker', wearable: 'smartwatch', appliance: 'appliance', gadget: 'accessory', eother: '', home: '', kitchen: 'kitchen', personal: '', tools: 'tool', sport: 'sports', books: 'book', gother: '' };
@@ -326,14 +277,12 @@ function itemKeyboard(it) {
   const moves = Object.entries(GROUPS).filter(([k]) => k !== g).map(([k, v]) => ({ text: `🔁 ย้ายไป${v.name}`, callback_data: `g:${it.id}:${k}` }));
   return { inline_keyboard: [...Array.from({ length: Math.ceil(cats.length / 3) }, (_, i) => cats.slice(i * 3, i * 3 + 3)), moves, [...(it.photo ? [] : [{ text: '📷 แนบรูปทีหลัง', callback_data: `ph:${it.id}` }]), { text: '🔎 ค้นเว็บยืนยัน', callback_data: `v:${it.id}` }], [{ text: it.hand === 'used' ? '✨ เปลี่ยนเป็นมือหนึ่ง' : '♻️ เปลี่ยนเป็นมือสอง', callback_data: `h:${it.id}` }, { text: '🗑 ลบชิ้นนี้', callback_data: `d:${it.id}` }]] };
 }
+const SLIP_OFF = '🧾 รูปนี้ดูเป็นสลิปโอนเงิน mYBase ไม่จดรายรับรายจ่ายแล้ว เลยไม่ได้บันทึกครับ ถ้าเป็นของที่จะเก็บ ส่งรูปของมาใหม่ได้เลย';
 const HELP = `วิธีใช้ 👇
 📸 ส่งรูปของ 1 รูป (เสื้อผ้า อุปกรณ์ไฟฟ้า หรือของใช้ทั่วไป) พิมพ์คำบรรยายรูปได้ เช่น <code>590 Uniqlo มือสอง สภาพ 8</code>
 ➕ ไม่มีรูปก็ได้ พิมพ์ขึ้นต้นด้วย <b>เพิ่ม</b> เช่น <code>เพิ่ม ทีวี Samsung 55 นิ้ว 15900</code> AI จัดกลุ่มและหมวดให้ ส่งรูปตามทีหลังได้
 ✏️ หลังบันทึก พิมพ์แก้ชิ้นล่าสุดได้ เช่น <code>590</code> · <code>ยี่ห้อ Levi's</code> · <code>รุ่น 501</code> · <code>สี น้ำเงิน</code> · <code>ร้าน ตลาดนัด</code> · <code>ชื่อ ยีนส์ตัวโปรด</code> · <code>มือสอง 8</code>
 🔌 อุปกรณ์ไฟฟ้าใส่เพิ่มได้ <code>ซีเรียล ABC123</code> · <code>ประกัน 2027-06-30</code>
-💸 จดรายจ่าย พิมพ์เฉย ๆ เช่น <code>กาแฟ 60</code> · รายรับ <code>รับ เงินเดือน 30000</code>
-🧾 ส่งรูปสลิปโอนเงิน บอตอ่านยอด วันที่ และผู้รับ แล้วบันทึกเป็นรายจ่าย
-📊 /money สรุปรายรับรายจ่ายเดือนนี้
 🌐 /web เปิดหน้า mYBase
 ❓ /help ดูวิธีใช้`;
 
@@ -358,15 +307,14 @@ async function onUpdate(env, u, origin) {
 
   if (cb) {
     const [k, id, v] = (cb.data || '').split(':');
-    if (/^m[cdt]$/.test(k)) { await onMoneyCallback(env, cb, chat, k, id, v); return; }
+    if (/^m[cdt]$/.test(k) || (k === 'x' && id === 'm')) { await tg(env, 'answerCallbackQuery', { callback_query_id: cb.id, text: 'mYBase ไม่มีรายรับรายจ่ายแล้ว' }); await tg(env, 'editMessageReplyMarkup', { chat_id: chat, message_id: cb.message.message_id, reply_markup: { inline_keyboard: [] } }); return; }
     if (k === 'x') {
       const t = await kvGet(env, 'askt:' + chat);
       await tg(env, 'answerCallbackQuery', { callback_query_id: cb.id });
       await tg(env, 'editMessageReplyMarkup', { chat_id: chat, message_id: cb.message.message_id, reply_markup: { inline_keyboard: [] } });
       if (!t) { await say(env, chat, 'ข้อความนั้นหมดอายุแล้ว พิมพ์ใหม่อีกครั้งครับ'); return; }
       await env.DB.prepare('DELETE FROM kv WHERE k=?').bind('askt:' + chat).run();
-      if (id === 'm') { const mp = parseMoney(t); if (mp) await saveMoneyText(env, chat, mp); }
-      else await editItem(env, chat, t, await env.DB.prepare('SELECT item_id, created FROM pending WHERE chat_id=?').bind(String(chat)).first());
+      await editItem(env, chat, t, await env.DB.prepare('SELECT item_id, created FROM pending WHERE chat_id=?').bind(String(chat)).first());
       return;
     }
     if (k === 'p') {
@@ -377,7 +325,8 @@ async function onUpdate(env, u, origin) {
       await env.DB.prepare('DELETE FROM kv WHERE k=?').bind('askp:' + id).run();
       const a = JSON.parse(raw);
       if (v === 'me') { await addProfilePhoto(env, chat, a.photo); return; }
-      if (v === 'slip') await saveSlip(env, chat, a.r, a.photo, a.caption, a.ts); else await saveItem(env, chat, a.photo, a.r, a.caption);
+      if (v === 'slip') { await dropPhoto(env, a.photo); await say(env, chat, SLIP_OFF); return; }
+      await saveItem(env, chat, a.photo, a.r, a.caption);
       return;
     }
     const it = await getItem(env, id);
@@ -414,7 +363,7 @@ async function onUpdate(env, u, origin) {
 
   const text = (msg.text || '').trim();
   if (/^\/start|^\/help/.test(text)) { await say(env, chat, HELP); return; }
-  if (/^\/money|^\/สรุป/.test(text)) { await say(env, chat, await moneyMonth(env, todayTH().slice(0, 7))); return; }
+  if (/^\/money|^\/สรุป/.test(text)) { await say(env, chat, 'mYBase ไม่มีรายรับรายจ่ายแล้ว ตอนนี้เก็บเฉพาะเสื้อผ้าและสิ่งของ\n\n' + HELP); return; }
   if (/^\/web|^\/key/.test(text)) { await say(env, chat, `🔗 <a href="${await pageLink(env, origin)}">เปิดหน้า mYBase</a>`); return; }
 
   let fileId = null;
@@ -447,17 +396,11 @@ async function onUpdate(env, u, origin) {
     catch (e) { aiNote = '\n\n⚠️ AI อ่านรูปไม่สำเร็จ (อาจเกินโควตาฟรีวันนี้) บันทึกรูปไว้แล้ว แก้ข้อมูลเองได้'; }
     const kind = r ? S2(r.kind).toLowerCase() : '';
     const msgTs = (msg.date || 0) * 1000 || Date.now();
-    if (r && (kind === 'slip' || (kind === 'unsure' && /สลิป|slip|โอน/i.test(msg.caption || '')))) { await saveSlip(env, chat, r, photo, msg.caption, msgTs); return; }
+    if (r && (kind === 'slip' || (kind === 'unsure' && /สลิป|slip|โอน/i.test(msg.caption || '')))) { await dropPhoto(env, photo); await say(env, chat, SLIP_OFF); return; }
     if (r && kind === 'person') {
       const pid = rid(6);
       await kvSet(env, 'askp:' + pid, JSON.stringify({ photo, r, caption: msg.caption || '', ts: msgTs }));
       await say(env, chat, '🤔 นี่คือรูปคุณ หรือเสื้อผ้าที่จะเก็บเข้าคลัง?', { reply_markup: { inline_keyboard: [[{ text: '🙋 รูปฉัน (ใช้สร้างรูปตอนใส่ชุด)', callback_data: `p:${pid}:me` }], [{ text: '👕 เสื้อผ้าในรูป', callback_data: `p:${pid}:item` }]] } });
-      return;
-    }
-    if (r && kind === 'unsure') {
-      const pid = rid(6);
-      await kvSet(env, 'askp:' + pid, JSON.stringify({ photo, r, caption: msg.caption || '', ts: msgTs }));
-      await say(env, chat, '🤔 รูปนี้เป็นสลิปโอนเงิน หรือเป็นของที่จะเก็บเข้าคลัง?', { reply_markup: { inline_keyboard: [[{ text: '🧾 สลิป บันทึกรายจ่าย', callback_data: `p:${pid}:slip` }, { text: '📦 ของเข้าคลัง', callback_data: `p:${pid}:item` }]] } });
       return;
     }
     await saveItem(env, chat, photo, r, msg.caption, aiNote);
@@ -468,21 +411,8 @@ async function onUpdate(env, u, origin) {
   if (addM && addM[1].trim()) { await tg(env, 'sendChatAction', { chat_id: chat, action: 'typing' }); await addItemText(env, chat, addM[1].trim()); return; }
   if (text) {
     const p = await env.DB.prepare('SELECT item_id, created FROM pending WHERE chat_id=?').bind(String(chat)).first();
-    const mp = parseMoney(text);
-    const isItemEdit = ITEM_LABEL.test(text);
-    if (mp && !isItemEdit) {
-      const pend = p && String(p.item_id);
-      const recentItem = pend && !pend.startsWith('mo_') && Date.now() - p.created < 10 * 60e3;
-      if (!mp.note && !mp.explicit && pend) {
-        if (pend.startsWith('mo_')) { await editMoney(env, chat, pend, { amount: mp.amount }); return; }
-        await editItem(env, chat, text, p); return;
-      }
-      if (mp.explicit || !recentItem) { await saveMoneyText(env, chat, mp); return; }
-      await kvSet(env, 'askt:' + chat, text.slice(0, 300));
-      await say(env, chat, `ข้อความนี้จะให้ทำอะไรครับ\n<code>${h(text.slice(0, 100))}</code>`, { reply_markup: { inline_keyboard: [[{ text: `💸 จดรายจ่าย ${bahtX(mp.amount)}`, callback_data: 'x:m:0' }, { text: '✏️ แก้ของชิ้นล่าสุด', callback_data: 'x:e:0' }]] } });
-      return;
-    }
-    if (p && String(p.item_id).startsWith('mo_') && !isItemEdit) { await editMoney(env, chat, p.item_id, { note: text.slice(0, 120) }); return; }
+    const fresh = p && !String(p.item_id).startsWith('mo_') && Date.now() - p.created < 30 * 60e3;
+    if (!fresh && !ITEM_LABEL.test(text)) { await say(env, chat, 'จะเพิ่มของ พิมพ์ขึ้นต้นด้วย <b>เพิ่ม</b> เช่น <code>เพิ่ม ทีวี Samsung 55 นิ้ว 15900</code> หรือส่งรูปของมาได้เลย\nจะแก้ของชิ้นล่าสุด พิมพ์ เช่น <code>ราคา 590</code> หรือ <code>ยี่ห้อ Uniqlo</code>'); return; }
     await editItem(env, chat, text, p);
     return;
   }
@@ -562,88 +492,17 @@ async function editItem(env, chat, text, p) {
   await say(env, chat, `✏️ แก้แล้ว\n\n${summary(it)}`, { reply_markup: itemKeyboard(it) });
 }
 
-/* ---------------- Income / expense ---------------- */
-function moneySummary(e) {
-  return [
-    `${MONEY[e.type].icon} <b>${MONEY[e.type].name} ${e.amount ? bahtX(e.amount) : '(ยังไม่มียอด)'}</b>`,
-    `${MCAT_ICON[e.cat] || '📌'} ${h(mcatName(e))}${e.note ? ' · ' + h(e.note) : ''}`,
-    `📅 ${h(e.date)}${e.time ? ' ' + h(e.time) : ''}`,
-    e.payee ? `👤 ${e.type === 'income' ? 'ผู้โอน' : 'ผู้รับ'} ${h(e.payee)}` : '',
-    [e.bank && `🏦 ${h(e.bank)}`, e.ref && `เลขอ้างอิง ${h(e.ref)}`].filter(Boolean).join(' · '),
-    e.photo ? '🧾 เก็บรูปสลิปไว้แล้ว' : '',
-  ].filter(Boolean).join('\n');
+const BOT_COMMANDS = [{ command: 'web', description: 'เปิดหน้า mYBase' }, { command: 'help', description: 'วิธีใช้' }];
+const BOT_SHORT = 'เก็บข้อมูลเสื้อผ้า อุปกรณ์ไฟฟ้า และของใช้ ส่งรูปหรือพิมพ์ เพิ่ม ตามด้วยชื่อของ';
+const BOT_DESC = 'mYBase แอปส่วนตัว ส่งรูปเสื้อผ้า อุปกรณ์ไฟฟ้า หรือของใช้ทั่วไปมาได้เลย หรือพิมพ์ เพิ่ม ตามด้วยชื่อของ AI จะช่วยแยกกลุ่ม หมวด ยี่ห้อ และรุ่นให้ ดูทั้งหมดในหน้าเว็บด้วย /web';
+// the commands and descriptions changed when the income/expense part was removed (14 Dec); push them once
+async function ensureBotText(env) {
+  if (await kvGet(env, 'bot_text') === '2') return;
+  const a = await tg(env, 'setMyCommands', { commands: BOT_COMMANDS });
+  await tg(env, 'setMyShortDescription', { short_description: BOT_SHORT });
+  await tg(env, 'setMyDescription', { description: BOT_DESC });
+  if (a && a.ok) await kvSet(env, 'bot_text', '2');
 }
-function moneyKeyboard(e) {
-  const cats = Object.keys(MONEY[e.type].cats).map(c => ({ text: (e.cat === c ? '✅ ' : '') + MCAT_ICON[c] + ' ' + MONEY[e.type].cats[c].split('/')[0], callback_data: `mc:${e.id}:${c}` }));
-  const rows = Array.from({ length: Math.ceil(cats.length / 3) }, (_, i) => cats.slice(i * 3, i * 3 + 3));
-  rows.push([{ text: e.type === 'income' ? '💸 เปลี่ยนเป็นรายจ่าย' : '💰 เปลี่ยนเป็นรายรับ', callback_data: `mt:${e.id}:0` }, { text: '🗑 ลบรายการนี้', callback_data: `md:${e.id}:0` }]);
-  return { inline_keyboard: rows };
-}
-async function getMoney(env, id) { const r = await env.DB.prepare('SELECT data FROM money WHERE id=?').bind(id).first(); return r ? JSON.parse(r.data) : null; }
-async function aiCat(env, type, note) {
-  if (!note) return '';
-  try {
-    const r = await aiJSON(env, `จัดหมวดรายการ${MONEY[type].name}นี้: "${note.slice(0, 120)}"\nเลือกหนึ่งรหัสจาก: ${Object.entries(MONEY[type].cats).map(([c, n]) => `${c}=${n}`).join(', ')}\nตอบเป็น JSON อย่างเดียว: {"cat":"รหัส"}`, null);
-    return r && MONEY[type].cats[r.cat] ? r.cat : '';
-  } catch (e) { return ''; }
-}
-async function sayMoney(env, chat, e, head) {
-  await setPending(env, chat, e.id);
-  await say(env, chat, `${head}\n\n${moneySummary(e)}\n\n✏️ พิมพ์ตัวเลขเพื่อแก้ยอด หรือพิมพ์ข้อความเพื่อใส่โน้ต`, { reply_markup: moneyKeyboard(e) });
-}
-async function saveMoneyText(env, chat, mp) {
-  const type = mp.type || 'expense';
-  const e = { id: 'mo_' + uid(), type, amount: mp.amount, cat: '', note: mp.note, date: mp.date || todayTH(), time: '', payee: '', bank: '', ref: '', photo: '', item_id: '', via: 'telegram', created: Date.now() };
-  e.cat = kwCat(type, e.note) || await aiCat(env, type, e.note) || mOther(type);
-  await putRow(env, 'money', e);
-  await sayMoney(env, chat, e, `✅ จด${MONEY[type].name}แล้ว`);
-}
-async function saveSlip(env, chat, r, photo, caption, msgTs) {
-  const amt = parseFloat(String(r.amount ?? '').replace(/[^\d.]/g, ''));
-  const type = S2(r.direction).toLowerCase() === 'in' ? 'income' : 'expense';
-  const note = String(caption || '').replace(/สลิป|slip/gi, ' ').replace(/\s+/g, ' ').trim().slice(0, 120);
-  const when = slipWhen(r, msgTs);
-  const e = { id: 'mo_' + uid(), type, amount: amt > 0 && amt < 1e8 ? amt : 0, cat: '', note, date: when.date, time: when.time, date_from: when.from, ai_by: r._by || '',
-    payee: noAcct(type === 'income' ? S2(r.payer) : S2(r.payee)).slice(0, 80), bank: noAcct(S2(r.bank)).slice(0, 40), ref: S2(r.ref).replace(/[^\w\-]/g, '').slice(0, 40), photo, item_id: '', slip: true, via: 'telegram', created: Date.now() };
-  e.cat = kwCat(type, note, e.payee, type === 'expense' ? S2(r.money_cat) : '') || mOther(type);
-  await putRow(env, 'money', e);
-  await sayMoney(env, chat, e, (e.amount ? `🧾 อ่านสลิปแล้ว บันทึกเป็น${MONEY[type].name}` : '🧾 เก็บสลิปแล้ว แต่อ่านยอดเงินไม่ได้ พิมพ์ยอดเพื่อใส่ได้เลย') + (when.from === 'sent' ? '\n⚠️ อ่านวันที่ในสลิปไม่ชัด ใช้วันที่ส่งรูปแทน แก้ในหน้าเว็บได้' : ''));
-}
-async function editMoney(env, chat, id, patch) {
-  const e = await getMoney(env, id);
-  if (!e) { await say(env, chat, HELP); return; }
-  if (patch.amount) e.amount = patch.amount;
-  if (patch.note) e.note = (e.note ? e.note + ' ' : '') + patch.note;
-  if (patch.note && /^(xother|iother)$/.test(e.cat)) e.cat = kwCat(e.type, e.note) || e.cat;
-  await putRow(env, 'money', e);
-  await sayMoney(env, chat, e, '✏️ แก้แล้ว');
-}
-async function moneyMonth(env, ym) {
-  const a = await env.DB.prepare("SELECT data FROM money WHERE substr(json_extract(data,'$.date'),1,7)=?").bind(ym).all();
-  const ms = a.results.map(r => JSON.parse(r.data));
-  const inc = ms.filter(e => e.type === 'income').reduce((s, e) => s + (+e.amount || 0), 0);
-  const by = {};
-  for (const e of ms.filter(e => e.type === 'expense')) by[e.cat] = (by[e.cat] || 0) + (+e.amount || 0);
-  const exp = Object.values(by).reduce((s, v) => s + v, 0);
-  const top = Object.entries(by).sort((x, y) => y[1] - x[1]).slice(0, 6).map(([c, v]) => `${MCAT_ICON[c] || '📌'} ${MONEY.expense.cats[c] || 'อื่น ๆ'} ${bahtX(v)}`);
-  return `📊 <b>รายรับรายจ่าย ${ym}</b>\n💰 รายรับ ${bahtX(inc)}\n💸 รายจ่าย ${bahtX(exp)}\n${inc - exp >= 0 ? '🟢' : '🔴'} คงเหลือ ${bahtX(inc - exp)}${top.length ? '\n\nรายจ่ายตามหมวด\n' + top.join('\n') : ''}`;
-}
-async function onMoneyCallback(env, cb, chat, k, id, v) {
-  const e = await getMoney(env, id);
-  if (!e) { await tg(env, 'answerCallbackQuery', { callback_query_id: cb.id, text: 'ไม่พบรายการนี้แล้ว' }); return; }
-  if (k === 'md') {
-    await env.DB.prepare('DELETE FROM money WHERE id=?').bind(id).run(); await dropPhoto(env, e.photo);
-    await tg(env, 'editMessageText', { chat_id: chat, message_id: cb.message.message_id, text: `🗑 ลบ${MONEY[e.type].name} ${bahtX(e.amount)} แล้ว` });
-    await tg(env, 'answerCallbackQuery', { callback_query_id: cb.id, text: 'ลบแล้ว' }); return;
-  }
-  if (k === 'mc' && MONEY[e.type].cats[v]) e.cat = v;
-  if (k === 'mt') { e.type = e.type === 'income' ? 'expense' : 'income'; e.cat = kwCat(e.type, e.note, e.payee) || mOther(e.type); }
-  await putRow(env, 'money', e);
-  await tg(env, 'editMessageText', { chat_id: chat, message_id: cb.message.message_id, text: moneySummary(e), parse_mode: 'HTML', reply_markup: moneyKeyboard(e) });
-  await tg(env, 'answerCallbackQuery', { callback_query_id: cb.id, text: 'แก้แล้ว' });
-}
-
-const BOT_COMMANDS = [{ command: 'web', description: 'เปิดหน้า mYBase' }, { command: 'money', description: 'สรุปรายรับรายจ่ายเดือนนี้' }, { command: 'help', description: 'วิธีใช้' }];
 // one-time rename of the bot's display name/description (the @username can't be changed by API)
 async function ensureBotProfile(env) {
   if (await kvGet(env, 'bot_profile') === '4') return;
@@ -651,8 +510,8 @@ async function ensureBotProfile(env) {
   if (Date.now() - last < 5 * 60e3) return;
   await kvSet(env, 'bot_profile_try', Date.now());
   const r = await tg(env, 'setMyName', { name: APP_NAME });
-  await tg(env, 'setMyShortDescription', { short_description: 'เก็บข้อมูลเสื้อผ้า อุปกรณ์ไฟฟ้า ของใช้ และจดรายรับรายจ่าย ส่งรูปหรือสลิปมาได้เลย' });
-  await tg(env, 'setMyDescription', { description: 'mYBase แอปส่วนตัว ส่งรูปเสื้อผ้า อุปกรณ์ไฟฟ้า หรือของใช้ทั่วไปมาได้เลย AI จะช่วยแยกกลุ่ม หมวด ยี่ห้อ และรุ่นให้ ส่งสลิปหรือพิมพ์ เช่น กาแฟ 60 เพื่อจดรายจ่าย ดูทั้งหมดในหน้าเว็บด้วย /web' });
+  await tg(env, 'setMyShortDescription', { short_description: BOT_SHORT });
+  await tg(env, 'setMyDescription', { description: BOT_DESC });
   await tg(env, 'setMyCommands', { commands: BOT_COMMANDS });
   // Telegram limits name changes; wait as long as it asks before trying again
   const ra = r && r.parameters && +r.parameters.retry_after;
@@ -675,6 +534,7 @@ export default {
         const u = await req.json();
         ctx.waitUntil(onUpdate(env, u, origin).catch(e => console.log('update error', e && e.stack)));
         ctx.waitUntil(ensureBotProfile(env).catch(e => console.log('profile error', e && e.message)));
+        ctx.waitUntil(ensureBotText(env).catch(() => {}));
         ctx.waitUntil(probeGemini(env).catch(() => {}));
         return new Response('ok');
       }
@@ -694,7 +554,7 @@ export default {
         if (!ph) return new Response('not found', { status: 404 });
         return new Response(ph.bytes, { headers: { 'content-type': ph.mime, 'cache-control': 'private, max-age=31536000, immutable' } });
       }
-      if (url.pathname === '/api/all') { ctx.waitUntil(probeGemini(env).catch(() => {})); ctx.waitUntil(rereadSlips(env).catch(() => {})); }
+      if (url.pathname === '/api/all') { ctx.waitUntil(probeGemini(env).catch(() => {})); }
       if (url.pathname.startsWith('/api/')) return api(req, env, url);
       if (url.pathname === '/' || url.pathname === '/index.html') {
         return new Response(PAGE, { headers: { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-store', 'referrer-policy': 'no-referrer', 'x-frame-options': 'DENY' } });
@@ -745,7 +605,7 @@ async function runTryonJob(env) {
   } catch (e) { await kvSet(env, 'tryon_job', JSON.stringify({ ...job, status: 'error', at: Date.now(), error: String(e && e.message || e).slice(0, 300) })); }
 }
 async function onCron(event, env, ctx) {
-  ctx.waitUntil(Promise.all([ensureBotProfile(env), probeGemini(env), rereadSlips(env), runTryonJob(env)].map(p => p.catch(e => console.log('cron', e && e.message)))));
+  ctx.waitUntil(Promise.all([ensureBotProfile(env), ensureBotText(env), probeGemini(env), runTryonJob(env)].map(p => p.catch(e => console.log('cron', e && e.message)))));
 }
 function page(t, d) { return new Response(`<!doctype html><meta charset=utf-8><meta name=viewport content="width=device-width,initial-scale=1"><body style="font:18px system-ui;padding:24px;max-width:520px;margin:auto"><h2>${t}</h2><p>${d}</p>`, { headers: { 'content-type': 'text/html; charset=utf-8' } }); }
 
@@ -754,12 +614,12 @@ async function api(req, env, url) {
   const parts = url.pathname.split('/').filter(Boolean); // api, x, id
   const m = req.method;
   if (parts[1] === 'all' && m === 'GET') {
-    const [a, b, c] = await env.DB.batch([env.DB.prepare('SELECT data FROM items'), env.DB.prepare('SELECT data FROM outfits'), env.DB.prepare('SELECT data FROM money')]);
-    return json({ items: a.results.map(r => JSON.parse(r.data)), outfits: b.results.map(r => JSON.parse(r.data)), money: c.results.map(r => JSON.parse(r.data)), profile: await getProfile(env) });
+    const [a, b] = await env.DB.batch([env.DB.prepare('SELECT data FROM items'), env.DB.prepare('SELECT data FROM outfits')]);
+    return json({ items: a.results.map(r => JSON.parse(r.data)), outfits: b.results.map(r => JSON.parse(r.data)), profile: await getProfile(env) });
   }
   // wipe-all removed (13 Dec): the page is public, so nobody can erase everything in one call
   if (parts[1] === 'all' && m === 'DELETE') return json({ error: 'removed' }, 410);
-  if ((parts[1] === 'items' || parts[1] === 'outfits' || parts[1] === 'money') && parts[2]) {
+  if ((parts[1] === 'items' || parts[1] === 'outfits') && parts[2]) {
     const id = decodeURIComponent(parts[2]).slice(0, 40);
     const old = await env.DB.prepare(`SELECT data FROM ${parts[1]} WHERE id=?`).bind(id).first();
     const prev = old ? JSON.parse(old.data) : null;
