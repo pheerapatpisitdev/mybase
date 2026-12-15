@@ -1,4 +1,30 @@
 import PAGE from '../public/index.html';
+import ICON_SVG from '../public/icons/icon.svg';
+import FAVICON_ICO from '../public/icons/favicon.ico';
+import APPLE_ICON from '../public/icons/apple-touch-icon.png';
+import ICON_192 from '../public/icons/icon-192.png';
+import ICON_512 from '../public/icons/icon-512.png';
+import ICON_MASKABLE from '../public/icons/icon-maskable-512.png';
+
+// app icons + web app manifest (logo: hanger, Dec 15 2026)
+const ICONS = {
+  '/icon.svg': [ICON_SVG, 'image/svg+xml'],
+  '/favicon.ico': [FAVICON_ICO, 'image/x-icon'],
+  '/apple-touch-icon.png': [APPLE_ICON, 'image/png'],
+  '/icon-192.png': [ICON_192, 'image/png'],
+  '/icon-512.png': [ICON_512, 'image/png'],
+  '/icon-maskable-512.png': [ICON_MASKABLE, 'image/png'],
+};
+const MANIFEST = JSON.stringify({
+  name: 'mYBase', short_name: 'mYBase', start_url: '/', display: 'standalone',
+  background_color: '#f3f6fb', theme_color: '#24467a',
+  icons: [
+    { src: '/icon.svg', sizes: 'any', type: 'image/svg+xml' },
+    { src: '/icon-192.png', sizes: '192x192', type: 'image/png' },
+    { src: '/icon-512.png', sizes: '512x512', type: 'image/png' },
+    { src: '/icon-maskable-512.png', sizes: '512x512', type: 'image/png', purpose: 'maskable' },
+  ],
+});
 import { S2, parseCaption, textPrice, ITEM_LABEL } from './parse.js';
 // Wardrobe bot + API (Cloudflare Worker). Bindings: DB (D1), AI (Workers AI). Secret: TELEGRAM_BOT_TOKEN
 const MODEL = '@cf/google/gemma-4-26b-a4b-it';
@@ -614,6 +640,13 @@ export default {
       }
       if (url.pathname === '/api/all') { ctx.waitUntil(probeGemini(env).catch(() => {})); }
       if (url.pathname.startsWith('/api/')) return api(req, env, url);
+      if (ICONS[url.pathname]) {
+        const [body, type] = ICONS[url.pathname];
+        return new Response(body, { headers: { 'content-type': type, 'cache-control': 'public, max-age=86400' } });
+      }
+      if (url.pathname === '/manifest.webmanifest') {
+        return new Response(MANIFEST, { headers: { 'content-type': 'application/manifest+json', 'cache-control': 'public, max-age=86400' } });
+      }
       if (url.pathname === '/' || url.pathname === '/index.html') {
         return new Response(PAGE, { headers: { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-store', 'referrer-policy': 'no-referrer', 'x-frame-options': 'DENY' } });
       }

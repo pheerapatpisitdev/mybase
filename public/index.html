@@ -6,6 +6,10 @@
 <meta name="robots" content="noindex">
 <meta name="theme-color" content="#24467a">
 <title>mYBase</title>
+<link rel="icon" href="/icon.svg" type="image/svg+xml">
+<link rel="icon" href="/favicon.ico" sizes="48x48">
+<link rel="apple-touch-icon" href="/apple-touch-icon.png">
+<link rel="manifest" href="/manifest.webmanifest">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Prompt:wght@500;600&family=Noto+Sans+Thai:wght@400;500;600&display=swap" rel="stylesheet">
@@ -244,7 +248,7 @@ label.f,.lb{display:block;font-size:14px;color:var(--mute);margin:14px 0 5px}
 </head>
 <body>
 <header><div class="wrap">
-<div class="brand"><button class="menu-btn" id="menuBtn" aria-label="เปิดเมนู" aria-controls="tabs" aria-expanded="false"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg></button><span id="brandIc"></span><div><p class="app">mYBase</p><h1 id="ptitle">คลังของ</h1><p class="sub" id="sub">ส่งรูปของเข้าบอต Telegram ก็บันทึกได้เลย</p></div></div>
+<div class="brand"><button class="menu-btn" id="menuBtn" aria-label="เปิดเมนู" aria-controls="tabs" aria-expanded="false"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg></button><img id="brandLogo" src="/icon.svg" alt="" width="38" height="38" style="border-radius:9px;flex:none"><div><p class="app">mYBase</p><h1 id="ptitle">คลังของ</h1><p class="sub" id="sub">ส่งรูปของเข้าบอต Telegram ก็บันทึกได้เลย</p></div></div>
 <div class="hs" id="hs"></div>
 </div></header>
 <main class="wrap">
@@ -400,7 +404,7 @@ function arm(btn,label,fn){if(btn.dataset.armed){fn();return}btn.dataset.armed=1
 
 function renderGroups(){$('#groups').innerHTML=GROUPS.map(g=>{const n=S.items.filter(i=>gOf(i)===g[0]).length;return `<button data-group="${g[0]}" aria-pressed="${S.group===g[0]}">${ic(g[2])}<span>${g[1]}</span><small>${n} ชิ้น</small></button>`}).join('')}
 function navOpen(o){document.body.classList.toggle('navopen',o);$('#menuBtn').setAttribute('aria-expanded',o);if(o){const c=$('#tabs [aria-current]');(c||$('#tabs button')).focus()}}
-function renderMode(){const st=S.view==='style'||S.view==='outfits';document.body.classList.toggle('style',st);$('#ptitle').textContent=st?'ขอชุดวันนี้':S.view==='backup'?'ข้อมูล':'คลังของ';$('#brandIc').innerHTML=ic(st?'spark':'gother');$('meta[name=theme-color]').setAttribute('content',st?'#5a3ea6':'#24467a');$('#sub').textContent=st?'AI จับคู่ชุดจากตู้ของคุณ และวาดรูปตอนใส่ให้ดู':'ส่งรูปของเข้าบอต Telegram หรือพิมพ์ เพิ่ม ตามด้วยชื่อของ ก็บันทึกได้เลย'}
+function renderMode(){const st=S.view==='style'||S.view==='outfits';document.body.classList.toggle('style',st);$('#ptitle').textContent=st?'ขอชุดวันนี้':S.view==='backup'?'ข้อมูล':'คลังของ';$('meta[name=theme-color]').setAttribute('content',st?'#5a3ea6':'#24467a');$('#sub').textContent=st?'AI จับคู่ชุดจากตู้ของคุณ และวาดรูปตอนใส่ให้ดู':'ส่งรูปของเข้าบอต Telegram หรือพิมพ์ เพิ่ม ตามด้วยชื่อของ ก็บันทึกได้เลย'}
 function renderHead(){
 if(S.view==='style'||S.view==='outfits'){$('#hs').innerHTML=[[S.outfits.length,'ชุดที่บันทึก'],[CL().length,'เสื้อผ้าในตู้'],[(PROF.photos||[]).length,'รูปอ้างอิง']].map(x=>`<div><b>${x[0]}</b><span>${x[1]}</span></div>`).join('');return}
 const mk=today().slice(0,7);

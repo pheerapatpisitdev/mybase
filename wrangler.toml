@@ -25,3 +25,14 @@ binding = "AI"
 type = "Text"
 globs = ["**/*.html"]
 fallthrough = true
+
+# App icons and logo (public/icons) are bundled too.
+[[rules]]
+type = "Data"
+globs = ["**/*.png", "**/*.ico"]
+fallthrough = true
+
+[[rules]]
+type = "Text"
+globs = ["**/*.svg"]
+fallthrough = true
