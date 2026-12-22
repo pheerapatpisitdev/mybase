@@ -2,6 +2,7 @@ import { SPIN_MENU_VERSION, isSpinCommand, spinCommand, spinKeyboard, syncSpinMe
 import PAGE from '../public/index.html';
 import SPIN_PAGE from '../public/spin.html';
 import SPIN_CROPS from '../assets/spin-ui/crops.json';
+import { drawSpinImage } from './spin-image.js';
 import ICON_SVG from '../public/icons/icon.svg';
 import FAVICON_ICO from '../public/icons/favicon.ico';
 import APPLE_ICON from '../public/icons/apple-touch-icon.png';
@@ -83,35 +84,41 @@ async function photoBytes(env, path) {
 }
 async function dropPhoto(env, path) { const m = /^\/p\/([0-9a-f]{32})$/.exec(path || ''); if (m) await env.DB.batch([env.DB.prepare('DELETE FROM photos WHERE id IN (?,?)').bind(m[1], 'c' + m[1]), env.DB.prepare('DELETE FROM photo_parts WHERE id IN (?,?)').bind(m[1], 'c' + m[1])]); }
 
-// Spin only: a copy of a clothing photo with the background removed (Cloudflare Images segment=foreground, free up to 5,000 a month).
-// It is stored next to the original as photos row 'c'+id; the original photo is never changed.
+// Spin only: a new clean picture of each NEW clothing upload, stored next to the original as photos row 'c'+id.
+// The 32 pieces already in Spin keep their own cut-outs (crops.json); originals in คลังของ are never changed.
 const SPIN_CATS = ['top', 'shirt', 'outer', 'bottom', 'jeans', 'shoes'];
-async function cutoutBytes(env, id, make = true) {
+const SPIN_DAILY_MAX = 20; // cap on paid OpenAI pictures per day (Bangkok date)
+async function cutoutBytes(env, id) {
   const r = await env.DB.prepare('SELECT mime,bytes FROM photos WHERE id=?').bind('c' + id).first();
-  if (r) return { mime: r.mime, bytes: typeof r.bytes === 'string' ? unb64(r.bytes) : new Uint8Array(r.bytes) };
-  if (!make || !env.IMAGES) return null;
-  const src = await photoBytes(env, '/p/' + id); if (!src) return null;
-  const out = await env.IMAGES.input(new Blob([src.bytes]).stream())
-    .transform({ segment: 'foreground' })
-    .transform({ width: 900, height: 900, fit: 'scale-down' })
-    .output({ format: 'image/webp', quality: 85 });
-  const bytes = new Uint8Array(await out.response().arrayBuffer());
-  if (!bytes.length || bytes.length > 1800000) return null;
-  await env.DB.prepare('INSERT OR REPLACE INTO photos(id,mime,bytes,created) VALUES(?,?,?,?)').bind('c' + id, 'image/webp', bytes, Date.now()).run();
-  return { mime: 'image/webp', bytes };
+  if (!r) return null;
+  if (typeof r.bytes === 'string' && r.bytes.startsWith('parts:')) { const ps = await env.DB.prepare('SELECT data FROM photo_parts WHERE id=? ORDER BY seq').bind('c' + id).all(); return { mime: r.mime, bytes: unb64(ps.results.map(x => x.data).join('')) }; }
+  return { mime: r.mime, bytes: typeof r.bytes === 'string' ? unb64(r.bytes) : new Uint8Array(r.bytes) };
 }
-// cron: make cutouts for a few Spin clothes that have none yet, so new uploads show up cut out
-async function warmCutouts(env, max = 3) {
-  if (!env.IMAGES) return;
+// cron: draw the Spin picture for one new piece per run. Each photo is tried once only, so a failure never spends twice.
+async function warmCutouts(env) {
+  if (!env.OPENAI_API_KEY) return;
+  const day = 'spinimg_day:' + todayTH(); const used = +(await kvGet(env, day) || 0);
+  if (used >= SPIN_DAILY_MAX) return;
   const { results } = await env.DB.prepare('SELECT data FROM items ORDER BY updated DESC').all();
-  let n = 0;
   for (const row of results) {
     const i = JSON.parse(row.data); const m = /^\/p\/([0-9a-f]{32})$/.exec(i.photo || '');
     if (!m || i.sample || !SPIN_CATS.includes(i.cat) || !isClothes(i)) continue;
-    if (SPIN_CROPS[(await sha(i.photo)).slice(0, 24)]) continue; // already cut out for Spin (traced outline or AI picture): keep it
+    if (SPIN_CROPS[(await sha(i.photo)).slice(0, 24)]) continue; // already has a cut-out made by the owner: keep it
+    if (await kvGet(env, 'spinimg:' + m[1])) continue; // tried before
     if (await env.DB.prepare('SELECT 1 FROM photos WHERE id=?').bind('c' + m[1]).first()) continue;
-    try { await cutoutBytes(env, m[1]); } catch (e) { console.log('cutout error', i.id, e && e.message); return; }
-    if (++n >= max) return;
+    if (Date.now() - (i.created || i.updated || 0) < 120e3 && (i.created || i.updated)) continue; // let the AI finish naming it first
+    await kvSet(env, 'spinimg:' + m[1], 'trying ' + Date.now()); await kvSet(env, day, used + 1);
+    try {
+      const src = await photoBytes(env, i.photo); if (!src) { await kvSet(env, 'spinimg:' + m[1], 'no photo'); return; }
+      const out = await drawSpinImage(env, i, src);
+      if (out.bytes.length > 1500000) { // big pictures go into parts like other big photos
+        const b = b64(out.bytes), n = Math.ceil(b.length / 900000);
+        for (let k = 0; k < n; k++) await env.DB.prepare('INSERT OR REPLACE INTO photo_parts(id,seq,data) VALUES(?,?,?)').bind('c' + m[1], k, b.slice(k * 900000, (k + 1) * 900000)).run();
+        await env.DB.prepare('INSERT OR REPLACE INTO photos(id,mime,bytes,created) VALUES(?,?,?,?)').bind('c' + m[1], out.mime, 'parts:' + n, Date.now()).run();
+      } else await env.DB.prepare('INSERT OR REPLACE INTO photos(id,mime,bytes,created) VALUES(?,?,?,?)').bind('c' + m[1], out.mime, out.bytes, Date.now()).run();
+      await kvSet(env, 'spinimg:' + m[1], 'ok ' + JSON.stringify(out.usage || {}));
+    } catch (e) { console.log('spin image error', i.id, e && e.message); await kvSet(env, 'spinimg:' + m[1], 'failed ' + String(e && e.message).slice(0, 200)); }
+    return; // one per run
   }
 }
 // a data: URL becomes a stored photo; a /p/ path stays; anything else is dropped
@@ -672,7 +679,7 @@ export default {
         return page('✅ เชื่อมบอตแล้ว', owner ? `บอต @${me.result.username} พร้อมใช้` : `เปิด Telegram ไปที่ @${me.result.username} แล้วพิมพ์ /start คนแรกที่พิมพ์จะเป็นเจ้าของบอต`);
       }
       const cm = /^\/c\/([0-9a-f]{32})$/.exec(url.pathname);
-      if (cm) { // Spin cut-out; falls back to the original photo if the cut-out can't be made
+      if (cm) { // Spin picture; falls back to the original photo until the new one is drawn
         let ph = null; try { ph = await cutoutBytes(env, cm[1]); } catch (e) { console.log('cutout error', e && e.message); }
         if (!ph) { ph = await photoBytes(env, '/p/' + cm[1]); if (!ph) return new Response('not found', { status: 404 }); return new Response(ph.bytes, { headers: { 'content-type': ph.mime, 'cache-control': 'no-store', 'x-cutout': 'original' } }); }
         return new Response(ph.bytes, { headers: { 'content-type': ph.mime, 'cache-control': 'private, max-age=31536000, immutable', 'x-cutout': 'yes' } });
@@ -757,7 +764,7 @@ async function api(req, env, url) {
     const { results } = await env.DB.prepare('SELECT data FROM items ORDER BY updated DESC, id').all();
     const items = results.map(row => JSON.parse(row.data))
       .filter(i => isClothes(i) && !i.sample && i.photo && SPIN_CATS.includes(i.cat))
-      .map(({ id, name, brand, color, cat, photo }) => ({ id, name, brand, color, cat, photo, cut: env.IMAGES && /^\/p\/[0-9a-f]{32}$/.test(photo) ? '/c/' + photo.slice(3) : '' }));
+      .map(({ id, name, brand, color, cat, photo }) => ({ id, name, brand, color, cat, photo, cut: /^\/p\/[0-9a-f]{32}$/.test(photo) ? '/c/' + photo.slice(3) : '' }));
     return json({ items });
   }
   // the owner chose a fully public page (13 Dec): no page key. Secrets stay server-side; the bot still answers its owner only.

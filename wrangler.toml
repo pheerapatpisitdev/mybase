@@ -17,9 +17,7 @@ database_id = "3a8f4111-a1d9-4a9d-a04f-13cf3cabbacc"
 [ai]
 binding = "AI"
 
-# Cloudflare Images: removes clothing backgrounds for the Spin page (free plan, 5,000 a month)
-[images]
-binding = "IMAGES"
+# Secret OPENAI_API_KEY (set in the dashboard): draws the Spin picture for new clothes, about $0.05 each, max 20 a day
 
 # Secret (set in the Cloudflare dashboard or with: npx wrangler secret put TELEGRAM_BOT_TOKEN)
 # TELEGRAM_BOT_TOKEN
