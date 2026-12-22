@@ -1,11 +1,10 @@
 export const categories = [
-  ["top", "shirt"],
+  ["top", "shirt", "outer"],
   ["bottom", "jeans"],
   ["shoes"],
   ["belt"],
   ["watch"],
   ["socks"],
-  ["outer"], // jacket: a layer over the top, optional
 ];
 export const wrap = (i, n) => (n ? ((i % n) + n) % n : 0);
 export function spinTarget(current, count, locked, row) {
@@ -35,10 +34,7 @@ export function suggestions(ids, locked, selected, result) {
           ? selected[k]
           : row.findIndex((id) => entry.items.includes(id)),
     );
-    // belts, watches and socks may be left out (keep the current one); a look without a jacket has -1 there
-    for (let k = 3; k < pos.length; k++)
-      if (pos[k] === -1 && k !== 6) pos[k] = selected[k];
-    if (pos.slice(0, 3).includes(-1)) continue;
+    if (pos.includes(-1)) continue;
     found.set(pos.join(","), {
       pos,
       title: String(entry.title || "ชุดแนะนำ").slice(0, 60),

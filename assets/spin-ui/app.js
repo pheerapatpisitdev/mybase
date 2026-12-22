@@ -17,20 +17,17 @@ const escape = (s) =>
         c
       ],
   );
-const groups = ["เสื้อ", "กางเกง", "รองเท้า", "เข็มขัด", "นาฬิกา", "ถุงเท้า", "แจ็กเก็ต"];
-const JACKET = 6; // jackets are an outer layer worn over the top, on or off
+const groups = ["เสื้อ", "กางเกง", "รองเท้า", "เข็มขัด", "นาฬิกา", "ถุงเท้า"];
 const ROWS = groups.length; // rows 3-5 (belt, watch, socks) are props beside the top: no stage arrows or drag
-const isProp = (k) => k > 2 && k < JACKET;
 const storageKey = "mybase.spin.looks.v1";
 let wardrobe,
   ids,
   names,
   colors,
   tones,
-  outfit = Array(groups.length).fill(0),
-  jacketOn = false,
+  outfit = [0, 0, 0, 0, 0, 0],
   tab = 0,
-  locks = Array(groups.length).fill(false),
+  locks = [false, false, false, false, false, false],
   timer,
   saved = [];
 async function getJSON(url, opts) {
@@ -137,27 +134,22 @@ function item(k, i) {
     "</svg>"
   );
 }
-// wear: is a jacket worn over the top? Then top and jacket overlap like a styled flat-lay.
-function piece(k, i, wear = jacketOn) {
+function piece(k, i) {
   const short = k === 1 && /ขาสั้น|shorts/i.test(wardrobe[k][i]?.name);
-  if (k === 0 && wear) return photo(0, i, -2, 12, 238, 232); // flat-lay: top peeks out at the upper left
   return photo(
     k,
     i,
-    [9, 26, 62, 0, 238, 0, 66][k],
-    short ? 306 : [26, 292, 636, 236, 168, 112, 52][k],
-    [302, 268, 196, 96, 82, 78, 254][k],
-    short ? 250 : [288, 340, 100, 70, 124, 104, 262][k],
+    [9, 26, 62, 0, 238, 0][k],
+    short ? 306 : [26, 292, 636, 236, 168, 112][k],
+    [302, 268, 196, 96, 82, 78][k],
+    short ? 250 : [288, 340, 100, 70, 124, 104][k],
   );
 }
-// a look's positions use -1 for "no jacket"
-const LAYERS = [2, 1, 0, JACKET, 3, 4, 5];
 function figure() {
   return (
     '<svg class="man" viewBox="0 0 320 740">' +
-    LAYERS
+    [2, 1, 0, 3, 4, 5]
       .map((k) => {
-        if (k === JACKET && !jacketOn) return `<g id="track${k}"></g>`;
         const n = ids[k].length,
           count = n <= 1 ? 1 : n === 2 ? 4 : n === 3 ? 6 : n;
         return (
@@ -176,7 +168,7 @@ function figure() {
 function model(o) {
   return (
     '<svg viewBox="0 0 320 740">' +
-    LAYERS.map((k) => (k === JACKET && o[k] < 0 ? "" : piece(k, o[k], o[JACKET] >= 0 && ids[JACKET].length > 0))).join("") +
+    [2, 1, 0, 3, 4, 5].map((k) => piece(k, o[k])).join("") +
     "</svg>"
   );
 }
@@ -192,7 +184,6 @@ function zoom() {
 }
 function lock(k) {
   if (!ids[k].length) return msg("ยังไม่มี" + groups[k] + "ให้ล็อก");
-  if (k === JACKET && !jacketOn) return msg("ใส่แจ็กเก็ตก่อนล็อก");
   locks[k] = !locks[k];
   render();
   msg((locks[k] ? "ล็อก" : "ปลดล็อก") + groups[k] + "แล้ว");
@@ -200,8 +191,6 @@ function lock(k) {
 function reset() {
   outfit = Array(ROWS).fill(0);
   locks.fill(false);
-  jacketOn = false;
-  tracks = [];
   tab = ids.findIndex((row) => row.length);
   render();
 }
@@ -212,16 +201,6 @@ let busy = false,
   drag = null,
   tracks = [],
   pitch;
-function toggleJacket() {
-  if (busy || drag) return;
-  if (!ids[JACKET].length) return msg("ยังไม่มีแจ็กเก็ตในตู้");
-  if (locks[JACKET]) return msg("ปลดล็อกแจ็กเก็ตก่อน");
-  jacketOn = !jacketOn;
-  if (jacketOn) tab = JACKET;
-  tracks = [];
-  render();
-  msg(jacketOn ? "ใส่แจ็กเก็ตทับแล้ว" : "ถอดแจ็กเก็ตแล้ว");
-}
 function drawWheels() {
   $("figure").innerHTML = figure();
   tracks = groups.map((_, k) => Array.from($("track" + k).children));
@@ -235,8 +214,8 @@ function resizeWheel() {
 }
 new ResizeObserver(resizeWheel).observe(stage);
 function place(k, x) {
-  const y = [180, 461, 686, 271, 230, 164, 180][k],
-    small = isProp(k); // belt, watch and socks stand beside the outfit like props and turn in place
+  const y = [180, 461, 686, 271, 230, 164][k],
+    small = k > 2; // belt and watch stand beside the outfit like props and turn in place
   tracks[k].forEach((node, i) => {
     let d = i - x;
     d -= tracks[k].length * Math.round(d / tracks[k].length);
@@ -249,7 +228,7 @@ function place(k, x) {
     let side = Math.min(a, 1),
       s = 1 - 0.41 * side;
     let dx = ((small ? 0.35 : 1) * pitch * Math.sin(d * 0.82)) / Math.sin(0.82),
-      dy = small ? 0 : (k === 0 || k === JACKET ? -1 : 1) * (k === 2 ? 9 : 38) * d * d;
+      dy = small ? 0 : (k === 0 ? -1 : 1) * (k === 2 ? 9 : 38) * d * d;
     node.setAttribute(
       "transform",
       "translate(" +
@@ -257,7 +236,7 @@ function place(k, x) {
         " " +
         (y + dy) +
         ") rotate(" +
-        (d * [-17, 15, 8, 0, 0, 0, -17][k] + [0, 0, 0, -9, 8, -6, 0][k]) + // props lean a little, like a styled flat-lay
+        (d * [-17, 15, 8, 0, 0, 0][k] + [0, 0, 0, -9, 8, -6][k]) + // props lean a little, like a styled flat-lay
         ") scale(" +
         s +
         ") translate(-160 -" +
@@ -301,13 +280,6 @@ function run(from, to, duration, random = false) {
 }
 function pick(k, i) {
   if (busy || drag) return;
-  if (k === JACKET && !jacketOn && !locks[k]) { // choosing a jacket puts it on
-    jacketOn = true;
-    outfit[k] = i;
-    tab = k;
-    tracks = [];
-    return render();
-  }
   if (ids[k].length < 2) return;
   if (locks[k]) return msg("ปลดล็อก" + groups[k] + "ก่อนเปลี่ยน");
   tab = k;
@@ -322,21 +294,17 @@ function pick(k, i) {
 function shuffle() {
   if (busy || drag) return;
   if (locks.every(Boolean)) return msg("ปลดล็อกอย่างน้อย 1 ชิ้น");
-  if (ids[JACKET].length && !locks[JACKET]) { // Spin also decides: jacket on or off
-    const wear = Math.random() < 0.5;
-    if (wear !== jacketOn) { jacketOn = wear; tracks = []; render(); }
-  }
-  let to = outfit.map((x, k) => spinTarget(x, ids[k].length, locks[k] || (k === JACKET && !jacketOn), k));
+  let to = outfit.map((x, k) => spinTarget(x, ids[k].length, locks[k], k));
   if (to.every((v, k) => v === outfit[k]))
     return msg("ไม่มีชิ้นอื่นให้สุ่มในแถวที่ปลดล็อก");
-  run([...outfit], to, [1650, 2250, 2850, 1950, 2550, 2350, 1850], true);
+  run([...outfit], to, [1650, 2250, 2850, 1950, 2550, 2350], true);
 }
 stage.addEventListener("pointerdown", (e) => {
   if (e.button || !e.isPrimary || busy || drag || e.target.closest("button"))
     return;
   const r = stage.getBoundingClientRect(),
     y = (e.clientY - r.top) / r.height,
-    k = y < 0.48 ? (jacketOn ? JACKET : 0) : y < 0.8 ? 1 : 2;
+    k = y < 0.48 ? 0 : y < 0.8 ? 1 : 2;
   if (ids[k].length < 2) return;
   if (locks[k]) return msg(groups[k] + "ถูกล็อกอยู่");
   stage.setPointerCapture(e.pointerId);
@@ -398,19 +366,14 @@ function release(e) {
 }
 for (const event of ["pointerup", "pointercancel", "lostpointercapture"])
   stage.addEventListener(event, release);
-function current() {
-  const look = selection(ids, outfit);
-  if (!jacketOn) look[JACKET] = null;
-  return look;
-}
 function savedIndex() {
-  const key = JSON.stringify(current());
+  const key = JSON.stringify(selection(ids, outfit));
   return saved.findIndex((o) => JSON.stringify(o) === key);
 }
 function saveLook() {
   const index = savedIndex(),
     next = saved.slice();
-  if (index < 0) next.unshift(current());
+  if (index < 0) next.unshift(selection(ids, outfit));
   else next.splice(index, 1);
   try {
     localStorage.setItem(storageKey, JSON.stringify(next));
@@ -443,7 +406,7 @@ async function show(mode) {
         .map((it) => [it.id, it.name, it.color, it.brand]),
     );
     const prompt =
-      'แนะนำชุดภาษาไทยไม่เกิน 3 ชุดที่ต่างกัน เลือกหนึ่ง id ต่อแถวที่มีข้อมูล (เสื้อ กางเกง รองเท้า เข็มขัด นาฬิกา ถุงเท้า และแจ็กเก็ตทับจะใส่หรือไม่ใส่ก็ได้) ใช้เฉพาะ id ที่ให้ ตอบ JSON {"outfits":[{"title":"ชื่อลุค","why":"เหตุผลสั้น ๆ","items":["id"]}]} ข้อมูลแต่ละชิ้นคือ id ชื่อ สี ยี่ห้อ: ' +
+      'แนะนำชุดภาษาไทยไม่เกิน 3 ชุดที่ต่างกัน เลือกหนึ่ง id ต่อแถวที่มีข้อมูล (เสื้อ กางเกง รองเท้า เข็มขัด นาฬิกา ถุงเท้า) ใช้เฉพาะ id ที่ให้ ตอบ JSON {"outfits":[{"title":"ชื่อลุค","why":"เหตุผลสั้น ๆ","items":["id"]}]} ข้อมูลแต่ละชิ้นคือ id ชื่อ สี ยี่ห้อ: ' +
       JSON.stringify(choices);
     request = new AbortController();
     try {
@@ -463,7 +426,6 @@ async function show(mode) {
   } else {
     looks = saved.map((o, i) => {
       const pos = restore(ids, o);
-      if (pos && (o[JACKET] ?? null) === null) pos[JACKET] = -1;
       return {
         pos,
         title: "Look " + (saved.length - i),
@@ -488,11 +450,7 @@ async function show(mode) {
 }
 $("modal").addEventListener("close", () => request?.abort());
 function applyLook(o) {
-  const wear = o[JACKET] >= 0 && ids[JACKET].length > 0;
-  if (!wear) o[JACKET] = outfit[JACKET];
-  locks = locks.map((locked, k) => locked && o[k] === outfit[k] && (k !== JACKET || wear === jacketOn));
-  jacketOn = wear;
-  tracks = [];
+  locks = locks.map((locked, k) => locked && o[k] === outfit[k]);
   outfit = o;
   $("modal").close();
   render();
@@ -511,26 +469,25 @@ function render() {
       : ic("bookmark") + " บันทึกลุค";
   $("controls").innerHTML = outfit
     .map((v, k) =>
-      isProp(k) || ids[k].length < 2 || (k === 0 && jacketOn) || (k === JACKET && !jacketOn)
+      k > 2 || ids[k].length < 2
         ? ""
         : [-1, 1]
             .map(
               (d) =>
-                `<button style="--y:${[33, 65, 90, 0, 0, 0, 33][k]}%" class="circle arrow ${d > 0 ? "next" : ""}" aria-label="${groups[k]}${d > 0 ? "ถัดไป" : "ก่อนหน้า"}" onclick="${locks[k] ? "lock(" + k + ")" : "pick(" + k + "," + (v + d) + ")"}">${ic(locks[k] ? "lock" : d > 0 ? "chevron-right" : "chevron-left")}</button>`,
+                `<button style="--y:${[33, 65, 90][k]}%" class="circle arrow ${d > 0 ? "next" : ""}" aria-label="${groups[k]}${d > 0 ? "ถัดไป" : "ก่อนหน้า"}" onclick="${locks[k] ? "lock(" + k + ")" : "pick(" + k + "," + (v + d) + ")"}">${ic(locks[k] ? "lock" : d > 0 ? "chevron-right" : "chevron-left")}</button>`,
             )
             .join(""),
     )
     .join("");
   $("left").innerHTML =
-    `<div class="row"><h2>ชุดที่เลือก</h2><span class="count">${ids.filter((row, k) => row.length && (k !== JACKET || jacketOn)).length} ชิ้น</span></div>` +
+    `<div class="row"><h2>ชุดที่เลือก</h2><span class="count">${ids.filter((row) => row.length).length} ชิ้น</span></div>` +
     outfit
       .map((v, k) =>
-        !ids[k].length || (k === JACKET && !jacketOn)
+        !ids[k].length
           ? ""
           : `<div class="item"><button onclick="choose(${k})"><span class="thumb">${item(k, v)}</span><span><small class="muted">${groups[k]} ${label(k, v)}</small><b>${names[k][v]}</b><small class="small"><i class="swatch" style="background:${colors[k][v]}"></i>${tones[k][v]}</small></span></button><button aria-label="ล็อก${groups[k]}" class="lock ${locks[k] ? "locked" : ""}" onclick="lock(${k})">${ic(locks[k] ? "lock" : "lock-open")}</button></div>`,
       )
       .join("") +
-    (ids[JACKET].length ? `<button class="btn" style="width:100%;margin:10px 0" onclick="toggleJacket()">${ic(jacketOn ? "x" : "shirt")} ${jacketOn ? "ถอดแจ็กเก็ต" : "ใส่แจ็กเก็ตทับ"}</button>` : "") +
     `<div class="note">AI = ภาพสร้างใหม่จากข้อมูลสินค้า รายละเอียดอาจต่างจากของจริง</div><div class="stylist"><h3>${ic("sparkles")} AI Stylist</h3><p>${tip()}</p><button onclick="show(1)">ขอลุคแนะนำ ${ic("arrow-up-right")}</button></div>`;
   $("right").innerHTML =
     `<div class="row"><h2>ตู้เสื้อผ้า</h2><span class="muted">${wardrobe.flat().length} ชิ้น</span></div><div class="tabs">` +
@@ -580,7 +537,6 @@ Object.assign(window, {
   shuffle,
   pick,
   lock,
-  toggleJacket,
   choose,
   applyLook,
 });
