@@ -1,6 +1,7 @@
 import { SPIN_MENU_VERSION, isSpinCommand, spinCommand, spinKeyboard, syncSpinMenu } from './telegram-spin.js';
 import PAGE from '../public/index.html';
 import SPIN_PAGE from '../public/spin.html';
+import SPIN_CROPS from '../assets/spin-ui/crops.json';
 import ICON_SVG from '../public/icons/icon.svg';
 import FAVICON_ICO from '../public/icons/favicon.ico';
 import APPLE_ICON from '../public/icons/apple-touch-icon.png';
@@ -107,6 +108,7 @@ async function warmCutouts(env, max = 3) {
   for (const row of results) {
     const i = JSON.parse(row.data); const m = /^\/p\/([0-9a-f]{32})$/.exec(i.photo || '');
     if (!m || i.sample || !SPIN_CATS.includes(i.cat) || !isClothes(i)) continue;
+    if (SPIN_CROPS[(await sha(i.photo)).slice(0, 24)]) continue; // already cut out for Spin (traced outline or AI picture): keep it
     if (await env.DB.prepare('SELECT 1 FROM photos WHERE id=?').bind('c' + m[1]).first()) continue;
     try { await cutoutBytes(env, m[1]); } catch (e) { console.log('cutout error', i.id, e && e.message); return; }
     if (++n >= max) return;
