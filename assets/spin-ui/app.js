@@ -144,16 +144,16 @@ function piece(k, i) {
   return photo(
     k,
     i,
-    [9, 26, 62, 150, 216, 0][k],
-    short ? 306 : [26, 292, 636, 236, 92, 112][k],
-    [302, 268, 196, 172, 112, 78][k],
-    short ? 250 : [288, 340, 100, 120, 180, 104][k],
+    [9, 26, 62, 168, 232, 0][k],
+    short ? 306 : [26, 292, 636, 246, 112, 112][k],
+    [302, 268, 196, 156, 96, 78][k],
+    short ? 250 : [288, 340, 100, 108, 156, 104][k],
   );
 }
 function figure() {
   return (
     '<svg class="man" viewBox="0 0 320 740">' +
-    [2, 1, 3, 4, 5, 0]
+    [2, 1, 0, 3, 4, 5]
       .map((k) => {
         const n = ids[k].length,
           count = n <= 1 ? 1 : n === 2 ? 4 : n === 3 ? 6 : n;
@@ -173,7 +173,7 @@ function figure() {
 function model(o) {
   return (
     '<svg viewBox="0 0 320 740">' +
-    [2, 1, 3, 4, 5, 0].map((k) => piece(k, o[k])).join("") +
+    [2, 1, 0, 3, 4, 5].map((k) => piece(k, o[k])).join("") +
     "</svg>"
   );
 }
@@ -219,7 +219,7 @@ function resizeWheel() {
 }
 new ResizeObserver(resizeWheel).observe(stage);
 function place(k, x) {
-  const y = [180, 461, 686, 296, 182, 164][k],
+  const y = [180, 461, 686, 300, 190, 164][k],
     small = k > 2; // belt and watch stand beside the outfit like props and turn in place
   tracks[k].forEach((node, i) => {
     let d = i - x;
