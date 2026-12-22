@@ -97,18 +97,22 @@ async function init() {
   document.querySelector("main").hidden = false;
   render();
 }
+// Spin shows the background-free copy (/c/…) when the server offers one; the original stays in คลังของ.
+function src(it) {
+  return /^\/c\/[a-f0-9]{32}$/.test(it.cut || "") ? it.cut : it.photo;
+}
 function picture(it, k, i) {
   const id = `p${k}-${i}`,
     c = it.crop;
   if (!c)
-    return `<image id="${id}" width="100" height="100" href="${it.photo}"/>`;
+    return `<image id="${id}" width="100" height="100" href="${src(it)}"/>`;
   const [x, y, w, h] = c.box;
   const mask = c.ai
     ? `<rect x="${x}" y="${y}" width="${w}" height="${h}"/>`
     : `<polygon points="${c.points}"/>`;
   const content = c.ai
     ? '<use href="#atlas"/>'
-    : `<image x="${296 * Math.floor(x / 296)}" y="${389 * Math.floor(y / 389)}" width="296" height="292" href="${it.photo}"/>`;
+    : `<image x="${296 * Math.floor(x / 296)}" y="${389 * Math.floor(y / 389)}" width="296" height="292" href="${src(it)}"/>`;
   return `<clipPath id="mask${id}">${mask}</clipPath><g id="${id}" clip-path="url(#mask${id})">${content}</g>`;
 }
 function label(k, i) {

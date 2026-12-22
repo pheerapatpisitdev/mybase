@@ -80,7 +80,38 @@ async function photoBytes(env, path) {
   }
   return { mime: r.mime, bytes: new Uint8Array(r.bytes) };
 }
-async function dropPhoto(env, path) { const m = /^\/p\/([0-9a-f]{32})$/.exec(path || ''); if (m) await env.DB.batch([env.DB.prepare('DELETE FROM photos WHERE id=?').bind(m[1]), env.DB.prepare('DELETE FROM photo_parts WHERE id=?').bind(m[1])]); }
+async function dropPhoto(env, path) { const m = /^\/p\/([0-9a-f]{32})$/.exec(path || ''); if (m) await env.DB.batch([env.DB.prepare('DELETE FROM photos WHERE id IN (?,?)').bind(m[1], 'c' + m[1]), env.DB.prepare('DELETE FROM photo_parts WHERE id IN (?,?)').bind(m[1], 'c' + m[1])]); }
+
+// Spin only: a copy of a clothing photo with the background removed (Cloudflare Images segment=foreground, free up to 5,000 a month).
+// It is stored next to the original as photos row 'c'+id; the original photo is never changed.
+const SPIN_CATS = ['top', 'shirt', 'outer', 'bottom', 'jeans', 'shoes'];
+async function cutoutBytes(env, id, make = true) {
+  const r = await env.DB.prepare('SELECT mime,bytes FROM photos WHERE id=?').bind('c' + id).first();
+  if (r) return { mime: r.mime, bytes: typeof r.bytes === 'string' ? unb64(r.bytes) : new Uint8Array(r.bytes) };
+  if (!make || !env.IMAGES) return null;
+  const src = await photoBytes(env, '/p/' + id); if (!src) return null;
+  const out = await env.IMAGES.input(new Blob([src.bytes]).stream())
+    .transform({ segment: 'foreground' })
+    .transform({ width: 900, height: 900, fit: 'scale-down' })
+    .output({ format: 'image/webp', quality: 85 });
+  const bytes = new Uint8Array(await out.response().arrayBuffer());
+  if (!bytes.length || bytes.length > 1800000) return null;
+  await env.DB.prepare('INSERT OR REPLACE INTO photos(id,mime,bytes,created) VALUES(?,?,?,?)').bind('c' + id, 'image/webp', bytes, Date.now()).run();
+  return { mime: 'image/webp', bytes };
+}
+// cron: make cutouts for a few Spin clothes that have none yet, so new uploads show up cut out
+async function warmCutouts(env, max = 3) {
+  if (!env.IMAGES) return;
+  const { results } = await env.DB.prepare('SELECT data FROM items ORDER BY updated DESC').all();
+  let n = 0;
+  for (const row of results) {
+    const i = JSON.parse(row.data); const m = /^\/p\/([0-9a-f]{32})$/.exec(i.photo || '');
+    if (!m || i.sample || !SPIN_CATS.includes(i.cat) || !isClothes(i)) continue;
+    if (await env.DB.prepare('SELECT 1 FROM photos WHERE id=?').bind('c' + m[1]).first()) continue;
+    try { await cutoutBytes(env, m[1]); } catch (e) { console.log('cutout error', i.id, e && e.message); return; }
+    if (++n >= max) return;
+  }
+}
 // a data: URL becomes a stored photo; a /p/ path stays; anything else is dropped
 async function normPhoto(env, p) {
   if (typeof p !== 'string' || !p) return '';
@@ -638,6 +669,12 @@ export default {
         const owner = await kvGet(env, 'owner_id');
         return page('✅ เชื่อมบอตแล้ว', owner ? `บอต @${me.result.username} พร้อมใช้` : `เปิด Telegram ไปที่ @${me.result.username} แล้วพิมพ์ /start คนแรกที่พิมพ์จะเป็นเจ้าของบอต`);
       }
+      const cm = /^\/c\/([0-9a-f]{32})$/.exec(url.pathname);
+      if (cm) { // Spin cut-out; falls back to the original photo if the cut-out can't be made
+        let ph = null; try { ph = await cutoutBytes(env, cm[1]); } catch (e) { console.log('cutout error', e && e.message); }
+        if (!ph) { ph = await photoBytes(env, '/p/' + cm[1]); if (!ph) return new Response('not found', { status: 404 }); return new Response(ph.bytes, { headers: { 'content-type': ph.mime, 'cache-control': 'no-store', 'x-cutout': 'original' } }); }
+        return new Response(ph.bytes, { headers: { 'content-type': ph.mime, 'cache-control': 'private, max-age=31536000, immutable', 'x-cutout': 'yes' } });
+      }
       const pm = /^\/p\/([0-9a-f]{32})$/.exec(url.pathname);
       if (pm) {
         const ph = await photoBytes(env, url.pathname);
@@ -709,7 +746,7 @@ async function runTryonJob(env) {
   } catch (e) { await kvSet(env, 'tryon_job', JSON.stringify({ ...job, status: 'error', at: Date.now(), error: String(e && e.message || e).slice(0, 300) })); }
 }
 async function onCron(event, env, ctx) {
-  ctx.waitUntil(Promise.all([ensureBotProfile(env), ensureBotText(env), probeGemini(env), runTryonJob(env)].map(p => p.catch(e => console.log('cron', e && e.message)))));
+  ctx.waitUntil(Promise.all([ensureBotProfile(env), ensureBotText(env), probeGemini(env), runTryonJob(env), warmCutouts(env)].map(p => p.catch(e => console.log('cron', e && e.message)))));
 }
 function page(t, d) { return new Response(`<!doctype html><meta charset=utf-8><meta name=viewport content="width=device-width,initial-scale=1"><body style="font:18px system-ui;padding:24px;max-width:520px;margin:auto"><h2>${t}</h2><p>${d}</p>`, { headers: { 'content-type': 'text/html; charset=utf-8' } }); }
 
@@ -717,8 +754,8 @@ async function api(req, env, url) {
   if (url.pathname === '/api/spin' && req.method === 'GET') {
     const { results } = await env.DB.prepare('SELECT data FROM items ORDER BY updated DESC, id').all();
     const items = results.map(row => JSON.parse(row.data))
-      .filter(i => isClothes(i) && !i.sample && i.photo && ['top','shirt','outer','bottom','jeans','shoes'].includes(i.cat))
-      .map(({ id, name, brand, color, cat, photo }) => ({ id, name, brand, color, cat, photo }));
+      .filter(i => isClothes(i) && !i.sample && i.photo && SPIN_CATS.includes(i.cat))
+      .map(({ id, name, brand, color, cat, photo }) => ({ id, name, brand, color, cat, photo, cut: env.IMAGES && /^\/p\/[0-9a-f]{32}$/.test(photo) ? '/c/' + photo.slice(3) : '' }));
     return json({ items });
   }
   // the owner chose a fully public page (13 Dec): no page key. Secrets stay server-side; the bot still answers its owner only.
