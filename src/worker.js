@@ -35,7 +35,7 @@ import { S2, parseCaption, textPrice, ITEM_LABEL } from './parse.js';
 const MODEL = '@cf/google/gemma-4-26b-a4b-it';
 // Groups drive everything: add a new group here (name, icon, cats) and the bot + page pick it up.
 const GROUPS = {
-  clothes: { name: 'เสื้อผ้า', icon: '👕', cats: { top: 'เสื้อ', shirt: 'เสื้อเชิ้ต', bottom: 'กางเกง/กระโปรง', jeans: 'ยีนส์', dress: 'ชุดเดรส', outer: 'แจ็กเก็ต', suit: 'ชุดสูท', tie: 'เนกไท', hat: 'หมวก', belt: 'เข็มขัด', shoes: 'รองเท้า', socks: 'ถุงเท้า', bag: 'กระเป๋า', acc: 'เครื่องประดับ', other: 'อื่น ๆ' } },
+  clothes: { name: 'เสื้อผ้า', icon: '👕', cats: { top: 'เสื้อ', shirt: 'เสื้อเชิ้ต', bottom: 'กางเกง/กระโปรง', jeans: 'ยีนส์', dress: 'ชุดเดรส', outer: 'แจ็กเก็ต', suit: 'ชุดสูท', tie: 'เนกไท', hat: 'หมวก', belt: 'เข็มขัด', shoes: 'รองเท้า', socks: 'ถุงเท้า', perfume: 'น้ำหอม', bag: 'กระเป๋า', acc: 'เครื่องประดับ', other: 'อื่น ๆ' } },
   elec: { name: 'อุปกรณ์ไฟฟ้า', icon: '🔌', cats: { phone: 'โทรศัพท์', computer: 'คอมพิวเตอร์/โน้ตบุ๊ก', tablet: 'แท็บเล็ต', camera: 'กล้อง/เลนส์', audio: 'หูฟัง/ลำโพง', wearable: 'นาฬิกา/อุปกรณ์สวมใส่', appliance: 'เครื่องใช้ไฟฟ้าในบ้าน', gadget: 'อุปกรณ์เสริม', eother: 'อื่น ๆ' } },
   goods: { name: 'ของใช้ทั่วไป', icon: '📦', cats: { home: 'ของใช้ในบ้าน', kitchen: 'เครื่องครัว', personal: 'ของใช้ส่วนตัว', tools: 'เครื่องมือ', sport: 'กีฬา/กลางแจ้ง', books: 'หนังสือ/เครื่องเขียน', gother: 'อื่น ๆ' } },
 };
@@ -43,7 +43,7 @@ const CATS = Object.assign({}, ...Object.values(GROUPS).map(g => g.cats));
 const GROUP_OF = Object.fromEntries(Object.entries(GROUPS).flatMap(([g, v]) => Object.keys(v.cats).map(c => [c, g])));
 const lastCat = g => Object.keys(GROUPS[g].cats).slice(-1)[0];
 const groupOf = it => GROUPS[it.group] ? it.group : (GROUP_OF[it.cat] || 'clothes');
-const CAT_ICON = { top: '👕', shirt: '👔', bottom: '🩳', jeans: '👖', dress: '👗', outer: '🧥', suit: '🤵', tie: '🪢', hat: '🧢', belt: '🔗', shoes: '👟', socks: '🧦', bag: '👜', acc: '💍', other: '🏷️',
+const CAT_ICON = { top: '👕', shirt: '👔', bottom: '🩳', jeans: '👖', dress: '👗', outer: '🧥', suit: '🤵', tie: '🪢', hat: '🧢', belt: '🔗', shoes: '👟', socks: '🧦', perfume: '🧴', bag: '👜', acc: '💍', other: '🏷️',
   phone: '📱', computer: '💻', tablet: '📲', camera: '📷', audio: '🎧', wearable: '⌚', appliance: '🔌', gadget: '🔋', eother: '🔧',
   home: '🏠', kitchen: '🍳', personal: '🧴', tools: '🛠️', sport: '⚽', books: '📚', gother: '📦' };
 const APP_NAME = 'mYBase';
@@ -263,7 +263,7 @@ ${CAT_LIST}
 เรื่องสลิป: ถ้าเป็นสลิปโอนเงิน ให้ตอบแค่ kind=slip ไม่ต้องอ่านรายละเอียดในสลิป`;
 
 /* ---------------- Web lookup (Tavily keyless, optional TAVILY_API_KEY) ---------------- */
-const CAT_EN = { top: 'shirt top', shirt: 'shirt', bottom: 'pants', jeans: 'jeans', dress: 'dress', outer: 'jacket', suit: 'suit blazer', tie: 'necktie', hat: 'hat cap', belt: 'belt', shoes: 'shoes', socks: 'socks', bag: 'bag', acc: 'accessory', other: '', phone: 'smartphone', computer: 'laptop computer', tablet: 'tablet', camera: 'camera', audio: 'headphones speaker', wearable: 'smartwatch', appliance: 'appliance', gadget: 'accessory', eother: '', home: '', kitchen: 'kitchen', personal: '', tools: 'tool', sport: 'sports', books: 'book', gother: '' };
+const CAT_EN = { top: 'shirt top', shirt: 'shirt', bottom: 'pants', jeans: 'jeans', dress: 'dress', outer: 'jacket', suit: 'suit blazer', tie: 'necktie', hat: 'hat cap', belt: 'belt', shoes: 'shoes', socks: 'socks', perfume: 'perfume bottle fragrance', bag: 'bag', acc: 'accessory', other: '', phone: 'smartphone', computer: 'laptop computer', tablet: 'tablet', camera: 'camera', audio: 'headphones speaker', wearable: 'smartwatch', appliance: 'appliance', gadget: 'accessory', eother: '', home: '', kitchen: 'kitchen', personal: '', tools: 'tool', sport: 'sports', books: 'book', gother: '' };
 async function webSearch(env, query) {
   const headers = { 'content-type': 'application/json' };
   if (env.TAVILY_API_KEY) headers.authorization = `Bearer ${env.TAVILY_API_KEY}`; else headers['X-Tavily-Access-Mode'] = 'keyless';
