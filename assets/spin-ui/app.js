@@ -218,7 +218,67 @@ function resizeWheel() {
   if (!busy && !drag) outfit.forEach((x, k) => place(k, x));
 }
 new ResizeObserver(resizeWheel).observe(stage);
+// soft tick each time a piece passes the middle while sliding or spinning, made in code (owner's ask, Dec 23)
+let audio = null,
+  sound = localStorage.getItem("spin-sound") !== "off";
+const ticked = [],
+  lastTick = [];
+function tick(k) {
+  if (!sound || !audio || audio.state !== "running") return;
+  const now = audio.currentTime;
+  if (now - (lastTick[k] || 0) < 0.035) return;
+  lastTick[k] = now;
+  const o = audio.createOscillator(),
+    g = audio.createGain();
+  o.type = "triangle";
+  o.frequency.setValueAtTime([1500, 1250, 1050, 1700, 1800, 1600][k], now);
+  o.frequency.exponentialRampToValueAtTime(600, now + 0.03);
+  g.gain.setValueAtTime(0.0001, now);
+  g.gain.exponentialRampToValueAtTime(0.09, now + 0.003);
+  g.gain.exponentialRampToValueAtTime(0.0001, now + 0.045);
+  o.connect(g).connect(audio.destination);
+  o.start(now);
+  o.stop(now + 0.06);
+}
+function wake() {
+  // browsers only allow sound after the first tap or click
+  if (!audio) {
+    const A = window.AudioContext || window.webkitAudioContext;
+    if (A) audio = new A();
+  }
+  if (audio && audio.state === "suspended") audio.resume();
+}
+document.addEventListener("pointerdown", wake, { capture: true });
+document.addEventListener("keydown", wake, { capture: true });
+const SOUND_ON = '<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M11 4.7a.7.7 0 0 0-1.2-.5L6.4 7.6A1.4 1.4 0 0 1 5.4 8H3a1 1 0 0 0-1 1v6a1 1 0 0 0 1 1h2.4a1.4 1.4 0 0 1 1 .4l3.4 3.4a.7.7 0 0 0 1.2-.5z"/><path d="M16 9a5 5 0 0 1 0 6"/><path d="M19.4 18.4a9 9 0 0 0 0-12.8"/></svg>',
+  SOUND_OFF = '<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M11 4.7a.7.7 0 0 0-1.2-.5L6.4 7.6A1.4 1.4 0 0 1 5.4 8H3a1 1 0 0 0-1 1v6a1 1 0 0 0 1 1h2.4a1.4 1.4 0 0 1 1 .4l3.4 3.4a.7.7 0 0 0 1.2-.5z"/><line x1="22" x2="16" y1="9" y2="15"/><line x1="16" x2="22" y1="9" y2="15"/></svg>';
+function soundButton(b) {
+  b.innerHTML = sound ? SOUND_ON : SOUND_OFF;
+  b.setAttribute("aria-label", sound ? "ปิดเสียง" : "เปิดเสียง");
+}
+{
+  const acts = document.querySelector(".stage .actions");
+  if (acts) {
+    const b = document.createElement("button");
+    b.className = "circle";
+    b.id = "sound";
+    soundButton(b);
+    b.onclick = () => {
+      sound = !sound;
+      localStorage.setItem("spin-sound", sound ? "on" : "off");
+      soundButton(b);
+      if (sound) {
+        wake();
+        tick(0);
+      }
+    };
+    acts.prepend(b);
+  }
+}
 function place(k, x) {
+  const r = Math.round(x);
+  if ((drag || busy) && ticked[k] !== undefined && r !== ticked[k]) tick(k);
+  ticked[k] = r;
   const y = [180, 435, 686, 405, 293, 164][k],
     px = [160, 160, 160, 350, 354, 39][k], // props turn around their own middle
     small = k > 2; // belt and watch stand beside the outfit like props and turn in place
