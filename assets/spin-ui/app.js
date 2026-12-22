@@ -140,13 +140,14 @@ function item(k, i) {
 }
 function piece(k, i) {
   const short = k === 1 && /ขาสั้น|shorts/i.test(wardrobe[k][i]?.name);
+  // belt and watch sit together on the right of the top as one bigger prop group (owner's ask, Dec 23)
   return photo(
     k,
     i,
-    [9, 26, 62, -14, 226, 0][k],
-    short ? 306 : [26, 292, 636, 222, 148, 112][k],
-    [302, 268, 196, 150, 104, 78][k],
-    short ? 250 : [288, 340, 100, 104, 164, 104][k],
+    [9, 26, 62, 150, 216, 0][k],
+    short ? 306 : [26, 292, 636, 236, 92, 112][k],
+    [302, 268, 196, 172, 112, 78][k],
+    short ? 250 : [288, 340, 100, 120, 180, 104][k],
   );
 }
 function figure() {
@@ -218,7 +219,7 @@ function resizeWheel() {
 }
 new ResizeObserver(resizeWheel).observe(stage);
 function place(k, x) {
-  const y = [180, 461, 686, 271, 230, 164][k],
+  const y = [180, 461, 686, 296, 182, 164][k],
     small = k > 2; // belt and watch stand beside the outfit like props and turn in place
   tracks[k].forEach((node, i) => {
     let d = i - x;
