@@ -1,6 +1,7 @@
 import { SPIN_MENU_VERSION, isSpinCommand, spinCommand, spinKeyboard, syncSpinMenu } from './telegram-spin.js';
 import PAGE from '../public/index.html';
 import SPIN_PAGE from '../public/spin.html';
+import LOOK_PAGE from '../public/look.html';
 import SPIN_CROPS from '../assets/spin-ui/crops.json';
 import { drawSpinImage } from './spin-image.js';
 import ICON_SVG from '../public/icons/icon.svg';
@@ -718,6 +719,9 @@ export default {
       }
       if (url.pathname === '/manifest.webmanifest') {
         return new Response(MANIFEST, { headers: { 'content-type': 'application/manifest+json', 'cache-control': 'public, max-age=86400' } });
+      }
+      if (url.pathname === '/look' || url.pathname === '/look/') {
+        return new Response(LOOK_PAGE, { headers: { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-store', 'referrer-policy': 'no-referrer', 'content-security-policy': 'frame-ancestors https://web.telegram.org' } });
       }
       if (['/', '/index.html', '/spin', '/spin/'].includes(url.pathname)) {
         const spin = url.pathname.startsWith('/spin');

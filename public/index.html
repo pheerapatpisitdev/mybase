@@ -597,7 +597,7 @@ lastItemsView=S.view;
 for(const v of VIEWS)$('#v-'+v[0]).hidden=S.view!==v[0];
 $('#groups').hidden=!(S.view==='closet'||S.view==='stats');renderGroups();
 const nb=v=>{const x=VIEWS.find(y=>y[0]===v[0]);return `<button data-view="${v[0]}" ${S.view===v[0]?'aria-current="page"':''}>${ic(v[2]||x[2])}<span>${v[1]||x[1]}</span></button>`};
-const PROGS=[['items','คลังของ','gother','closet',[['closet','ของทั้งหมด','gother'],['stats','มูลค่า','chart']]],['style','ขอชุดวันนี้','spark','style',[['style','จัดชุดวันนี้','spark'],['@spin','Spin · วงล้อสุ่มชุด','spin'],['outfits','ชุดที่บันทึกไว้','cal'],['@profile','รูปร่างและรูปของฉัน','user']]]];
+const PROGS=[['items','คลังของ','gother','closet',[['closet','ของทั้งหมด','gother'],['stats','มูลค่า','chart']]],['style','ขอชุดวันนี้','spark','style',[['style','จัดชุดวันนี้','spark'],['@spin','Spin · วงล้อสุ่มชุด','spin'],['@look','Look · ลุคแบบนิตยสาร','spin'],['outfits','ชุดที่บันทึกไว้','cal'],['@profile','รูปร่างและรูปของฉัน','user']]]];
 const cur=PROGS.find(pg=>pg[4].some(x=>x[0]===S.view));
 $('#tabs').innerHTML=`<div class="nt">mYBase</div>`+PROGS.map(pg=>{const on=cur===pg;return `<div class="pg pg-${pg[0]}"><button class="prog${on?' on':''}" data-view="${pg[3]}" aria-expanded="${on}"><span class="pi">${ic(pg[2])}</span><span>${pg[1]}</span>${ic('plus','i chev')}</button>${on?`<div class="sub">${pg[4].map(x=>x[0][0]==='@'?`<button data-act="${x[0].slice(1)}">${ic(x[2])}<span>${x[1]}</span></button>`:nb(x)).join('')}</div>`:''}</div>`}).join('')+`<div class="bottom">${nb(['backup','สำรองและนำเข้าข้อมูล','save'])}</div>`;
 const fab=$('#fab');
@@ -763,6 +763,7 @@ else if(act==='profile'){navOpen(false);profileForm()}
 else if(act==='m-prev'||act==='m-next'){const x=pd(stM+'-01');x.setMonth(x.getMonth()+(act==='m-prev'?-1:1));stM=ymd(x).slice(0,7);renderStats()}
 else if(act==='rm-sample')rmSample();
 else if(act==='spin')location.href='/spin';
+else if(act==='look')location.href='/look';
 });
 $('#q').addEventListener('input',e=>{S.q=e.target.value;renderCloset()});
 $('#sort').addEventListener('change',e=>{S.sort=e.target.value;renderCloset()});
