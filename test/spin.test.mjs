@@ -65,3 +65,16 @@ test("all prepared artwork references fit the atlas or have a photo mask", () =>
     else assert.match(c.points, /^[0-9 ]+$/);
   }
 });
+
+test("belt, watch and socks rows can be left empty (ไม่ใส่)", () => {
+  const ids = [["t1"], ["b1"], ["s1"], ["belt1", "belt2", null], ["w1", null], []];
+  // a saved look with no belt or watch comes back on the empty slot
+  assert.deepEqual(restore(ids, ["t1", "b1", "s1", null, null, null]), [0, 0, 0, 2, 1, 0]);
+  // a look saved before props existed (3 slots) wears no props
+  assert.deepEqual(restore(ids, ["t1", "b1", "s1"]), [0, 0, 0, 2, 1, 0]);
+  // an AI suggestion that skips the belt leaves it off, and keeps the watch it chose
+  const [look] = suggestions(ids, Array(6).fill(false), [0, 0, 0, 0, 0, 0], { outfits: [{ items: ["t1", "b1", "s1", "w1"] }] });
+  assert.deepEqual(look.pos, [0, 0, 0, 2, 0, 0]);
+  const [first] = suggestions(ids, Array(6).fill(false), [0, 0, 0, 0, 0, 0], { outfits: [{ items: ["t1", "b1", "s1", "belt1"] }] });
+  assert.equal(first.pos[3], 0);
+});

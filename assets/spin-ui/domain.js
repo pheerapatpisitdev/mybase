@@ -19,7 +19,8 @@ export function restore(ids, look) {
   if (!Array.isArray(look) || ![3, ids.length].includes(look.length) || !look.some(Boolean))
     return null;
   look = ids.map((_, k) => look[k] ?? null); // looks saved before belts and watches have 3 slots
-  const positions = look.map((id, k) => (id === null || !ids[k].length ? 0 : ids[k].indexOf(id)));
+  // null = nothing worn in that row: the "ไม่ใส่" slot of a prop row, or the first piece where a row has none
+  const positions = look.map((id, k) => (id === null || !ids[k].length ? Math.max(0, ids[k].indexOf(null)) : ids[k].indexOf(id)));
   return positions.includes(-1) ? null : positions;
 }
 export function suggestions(ids, locked, selected, result) {
@@ -32,7 +33,9 @@ export function suggestions(ids, locked, selected, result) {
         ? 0
         : locked[k]
           ? selected[k]
-          : row.findIndex((id) => entry.items.includes(id)),
+          : k > 2 // belt, watch, socks are optional: left out of a suggestion means "ไม่ใส่"
+            ? ((i) => (i >= 0 ? i : Math.max(0, row.indexOf(null))))(row.findIndex((id) => id !== null && entry.items.includes(id)))
+            : row.findIndex((id) => entry.items.includes(id)),
     );
     if (pos.includes(-1)) continue;
     found.set(pos.join(","), {

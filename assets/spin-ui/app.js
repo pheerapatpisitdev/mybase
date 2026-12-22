@@ -67,22 +67,24 @@ async function init() {
       .filter((it) => cats.includes(it.cat))
       .sort((a, b) => (a.crop?.rank ?? 999) - (b.crop?.rank ?? 999)),
   );
+  // belt, watch and socks rows end with an empty slot ("ไม่ใส่"), so a look can go without them and Spin sometimes leaves them off
+  wardrobe = wardrobe.map((row, k) => (k > 2 && row.length ? [...row, null] : row));
   if (!wardrobe.some((row) => row.length)) {
     $("loading").innerHTML =
       'ยังไม่มีเสื้อ กางเกง หรือรองเท้าที่มีรูป<br><a href="/">กลับไปเพิ่มรูปในคลังของ</a>';
     return;
   }
-  const rows = (fn) => wardrobe.map((row) => row.map(fn));
-  ids = rows((it) => it.id);
-  names = rows((it) => escape(it.crop?.title || it.name || "ไม่มีชื่อ"));
-  colors = rows((it) => it.crop?.color || "#dddcd6");
-  tones = rows((it) => escape(it.brand || it.color));
+  const rows = (fn, none) => wardrobe.map((row) => row.map((it) => (it ? fn(it) : none)));
+  ids = rows((it) => it.id, null);
+  names = rows((it) => escape(it.crop?.title || it.name || "ไม่มีชื่อ"), "ไม่ใส่");
+  colors = rows((it) => it.crop?.color || "#dddcd6", "transparent");
+  tones = rows((it) => escape(it.brand || it.color), "");
   tab = ids.findIndex((row) => row.length);
   try {
     const data = JSON.parse(localStorage.getItem(storageKey));
     if (Array.isArray(data)) saved = data.filter((o) => restore(ids, o));
   } catch {}
-  const all = wardrobe.flat(),
+  const all = wardrobe.flat().filter(Boolean),
     generated = all.filter((it) => it.crop?.ai).length;
   document.querySelector(".title p").textContent =
     `รูปจากตู้ ${all.length - generated} ชิ้น · ภาพจำลอง AI ${generated} ชิ้น`;
@@ -91,7 +93,7 @@ async function init() {
       ? '<image id="atlas" width="1122" height="1402" href="/spin-ui/looks.png"/>'
       : "") +
     wardrobe
-      .map((row, k) => row.map((it, i) => picture(it, k, i)).join(""))
+      .map((row, k) => row.map((it, i) => (it ? picture(it, k, i) : "")).join(""))
       .join("");
   $("loading").hidden = true;
   $("nav").hidden = false;
@@ -128,6 +130,8 @@ function photo(k, i, x, y, w, h) {
   return `<svg overflow="hidden" viewBox="${box.join(" ")}" x="${x}" y="${y}" width="${w}" height="${h}"><use href="#p${k}-${i}"/></svg>`;
 }
 function item(k, i) {
+  if (k > 2 && !wardrobe[k][i])
+    return '<svg class="art" viewBox="0 0 100 100"><circle cx="50" cy="50" r="22" fill="none" stroke="#b9b7ad" stroke-width="3"/><path d="M35 65 65 35" stroke="#b9b7ad" stroke-width="3"/></svg>';
   return (
     '<svg class="art" viewBox="0 0 100 100">' +
     photo(k, i, 1, 1, 98, 98) +
@@ -401,7 +405,7 @@ async function show(mode) {
     target.innerHTML = '<p class="empty">กำลังจับคู่ชุด…</p>';
     const choices = wardrobe.map((row, k) =>
       row
-        .filter((_, i) => !locks[k] || i === outfit[k])
+        .filter((it, i) => it && (!locks[k] || i === outfit[k]))
         .slice(0, 80)
         .map((it) => [it.id, it.name, it.color, it.brand]),
     );
@@ -480,7 +484,7 @@ function render() {
     )
     .join("");
   $("left").innerHTML =
-    `<div class="row"><h2>ชุดที่เลือก</h2><span class="count">${ids.filter((row) => row.length).length} ชิ้น</span></div>` +
+    `<div class="row"><h2>ชุดที่เลือก</h2><span class="count">${outfit.filter((v, k) => wardrobe[k][v]).length} ชิ้น</span></div>` +
     outfit
       .map((v, k) =>
         !ids[k].length
@@ -490,7 +494,7 @@ function render() {
       .join("") +
     `<div class="note">AI = ภาพสร้างใหม่จากข้อมูลสินค้า รายละเอียดอาจต่างจากของจริง</div><div class="stylist"><h3>${ic("sparkles")} AI Stylist</h3><p>${tip()}</p><button onclick="show(1)">ขอลุคแนะนำ ${ic("arrow-up-right")}</button></div>`;
   $("right").innerHTML =
-    `<div class="row"><h2>ตู้เสื้อผ้า</h2><span class="muted">${wardrobe.flat().length} ชิ้น</span></div><div class="tabs">` +
+    `<div class="row"><h2>ตู้เสื้อผ้า</h2><span class="muted">${wardrobe.flat().filter(Boolean).length} ชิ้น</span></div><div class="tabs">` +
     groups
       .map(
         (g, k) =>
