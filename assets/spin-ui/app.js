@@ -140,14 +140,14 @@ function item(k, i) {
 }
 function piece(k, i) {
   const short = k === 1 && /ขาสั้น|shorts/i.test(wardrobe[k][i]?.name);
-  // belt and watch sit together on the right of the top as one bigger prop group (owner's ask, Dec 23)
+  // belt and watch stand together in the free space right of the top and above the faded neighbours, not on the clothes (owner's ask, Dec 23)
   return photo(
     k,
     i,
-    [9, 26, 62, 168, 232, 0][k],
-    short ? 306 : [26, 292, 636, 246, 112, 112][k],
-    [302, 268, 196, 156, 96, 78][k],
-    short ? 250 : [288, 340, 100, 108, 156, 104][k],
+    [9, 26, 62, 286, 312, 0][k],
+    short ? 306 : [26, 292, 636, 360, 228, 112][k],
+    [302, 268, 196, 128, 84, 78][k],
+    short ? 250 : [288, 340, 100, 90, 130, 104][k],
   );
 }
 function figure() {
@@ -219,7 +219,8 @@ function resizeWheel() {
 }
 new ResizeObserver(resizeWheel).observe(stage);
 function place(k, x) {
-  const y = [180, 461, 686, 300, 190, 164][k],
+  const y = [180, 461, 686, 405, 293, 164][k],
+    px = [160, 160, 160, 350, 354, 39][k], // props turn around their own middle
     small = k > 2; // belt and watch stand beside the outfit like props and turn in place
   tracks[k].forEach((node, i) => {
     let d = i - x;
@@ -238,14 +239,14 @@ function place(k, x) {
     node.setAttribute(
       "transform",
       "translate(" +
-        (160 + dx) +
+        (px + dx) +
         " " +
         (y + dy) +
         ") rotate(" +
         (d * [-17, 15, 8, 0, 0, 0][k] + [0, 0, 0, -9, 8, -6][k]) + // props lean a little, like a styled flat-lay
         ") scale(" +
         s +
-        ") translate(-160 -" +
+        ") translate(" + -px + " -" +
         y +
         ")",
     );
