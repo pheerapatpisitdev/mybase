@@ -281,12 +281,6 @@ label.f,.lb{display:block;font-size:14px;color:var(--mute);margin:14px 0 5px}
 </section>
 <section id="v-style" hidden><div id="stylebox"></div><div id="stylemore"></div></section>
 <section id="v-stats" hidden><div id="stats"></div></section>
-<section id="v-backup" hidden class="bk">
-<div class="panel"><h2>ข้อมูลอยู่บนคลาวด์</h2><p>ของทุกกลุ่ม ชุด และรูปเก็บในฐานข้อมูล Cloudflare ของคุณ เปิดจากเครื่องไหนก็เห็นเหมือนกัน ของที่ส่งเข้าบอต Telegram จะขึ้นที่นี่ด้วย</p><p id="usage" class="note"></p></div>
-<div class="panel"><h2>ย้ายข้อมูลจากแอปเดิม</h2><p>ถ้าเคยบันทึกไว้ในแอปตู้เสื้อผ้าแบบเก็บในเครื่อง ให้กด "ดาวน์โหลดไฟล์สำรอง" ในแอปเดิม แล้วเลือกไฟล์นั้นที่นี่ รูปจะถูกอัปโหลดขึ้นคลาวด์ด้วย</p><div class="btns"><label class="btn pri" id="imlb"><input type="file" id="im" accept=".json,application/json" class="vh"></label></div></div>
-<div class="panel"><h2>สำรองข้อมูล</h2><p>ได้ไฟล์ .json รายการของและชุดทั้งหมด (รูปยังอยู่บนคลาวด์)</p><div class="btns"><button class="btn sec" id="dl"></button><button class="btn sec" id="cp"></button></div></div>
-<div class="panel"><h2>ข้อมูลตัวอย่าง</h2><p>ลองใส่เสื้อผ้าและชุดตัวอย่างเพื่อดูว่าแอปทำงานอย่างไร ลบออกได้ทีหลัง</p><div class="btns" id="sampbtns"></div></div>
-</section>
 </main>
 <button class="fab" id="fab"></button>
 <nav class="tabs" id="tabs" aria-label="เมนูหลัก"></nav>
@@ -445,7 +439,7 @@ let list=GS.filter(i=>(S.cat==='all'||i.cat===S.cat)&&(!S.brand||brandKey(i.bran
 const so={new:(a,b)=>(b.date||'').localeCompare(a.date||'')||b.created-a.created,hi:(a,b)=>b.price-a.price,lo:(a,b)=>a.price-b.price,most:(a,b)=>(m[b.id]||0)-(m[a.id]||0),least:(a,b)=>(m[a.id]||0)-(m[b.id]||0)};
 list.sort(so[S.sort]);
 const g=$('#grid');
-if(!S.items.length){g.className='';g.innerHTML=`<div class="empty">${ic('closet')}<h3>ยังไม่มีของในแอป</h3><p>ส่งรูปของเข้าบอต Telegram AI จะแยกกลุ่มและหมวดให้เอง หรือเพิ่มจากหน้านี้ พร้อมรูปและราคา</p><button class="btn pri" data-act="add-item">${ic('plus')}เพิ่มชิ้นแรก</button><button class="btn sec" data-view-go="backup">ย้ายข้อมูลจากแอปเดิม</button></div>`;return}
+if(!S.items.length){g.className='';g.innerHTML=`<div class="empty">${ic('closet')}<h3>ยังไม่มีของในแอป</h3><p>ส่งรูปของเข้าบอต Telegram AI จะแยกกลุ่มและหมวดให้เอง หรือเพิ่มจากหน้านี้ พร้อมรูปและราคา</p><button class="btn pri" data-act="add-item">${ic('plus')}เพิ่มชิ้นแรก</button></div>`;return}
 if(!GS.length){g.className='';g.innerHTML=`<div class="empty">${ic(grp(S.group)[2])}<h3>ยังไม่มี${gName(S.group)}</h3><p>ส่งรูปเข้าบอต Telegram AI จะแยกกลุ่มให้เอง หรือเพิ่มจากหน้านี้</p><button class="btn pri" data-act="add-item">${ic('plus')}เพิ่มชิ้นแรก</button></div>`;return}
 if(!list.length){g.className='';g.innerHTML=`<div class="empty"><h3>ไม่พบของที่ตรงกัน</h3><p>ลองเปลี่ยนคำค้นหรือหมวด</p></div>`;return}
 g.className='grid';
@@ -587,18 +581,9 @@ $('#sres').innerHTML=lastSug.map((x,n)=>`<div class="sug"><h3>${esc(x.title)}</h
 }
 
 
-function renderBackup(){
-$('#dl').innerHTML=`${ic('save')}ดาวน์โหลดไฟล์สำรอง`;
-$('#cp').innerHTML=`${ic('copy')}คัดลอกข้อมูล`;
-$('#imlb').lastChild.nodeType===3||$('#imlb').insertAdjacentHTML('beforeend',`${ic('repeat')}เลือกไฟล์สำรองจากแอปเดิม`);
-const hs=S.items.some(i=>i.sample)||S.outfits.some(o=>o.sample);
-$('#sampbtns').innerHTML=hs?`<button class="btn dan" data-act="rm-sample">${ic('trash')}ลบข้อมูลตัวอย่าง</button>`:`<button class="btn sec" data-act="sample">${ic('plus')}ใส่ข้อมูลตัวอย่าง</button>`;
-const tgN=S.items.filter(i=>i.via==='telegram').length;
-$('#usage').textContent=`ตอนนี้มีของ ${S.items.length} ชิ้น (${GROUPS.map(g=>g[1]+' '+S.items.filter(i=>gOf(i)===g[0]).length).join(' · ')} · จากบอต Telegram ${tgN} ชิ้น) ชุด ${S.outfits.length} วัน`;
-}
 
 
-const VIEWS=[['closet','คลังของ','gother'],['style','ขอชุดวันนี้','spark'],['outfits','ชุดที่บันทึกไว้','cal'],['stats','มูลค่า','chart'],['backup','ข้อมูล','save']];
+const VIEWS=[['closet','คลังของ','gother'],['style','ขอชุดวันนี้','spark'],['outfits','ชุดที่บันทึกไว้','cal'],['stats','มูลค่า','chart']];
 function render(){
 if(!KEY){lockOut();return}
 renderMode();renderHead();
@@ -609,12 +594,12 @@ const nb=v=>{const x=VIEWS.find(y=>y[0]===v[0]);return `<button data-view="${v[0
 // Side menu (Dec 23, owner asked for something simpler): one flat list in two small groups, each row an icon + a short name.
 const MENU=[['ตู้ของฉัน','items',[['closet','ของทั้งหมด','gother'],['stats','มูลค่าของ','chart']]],['แต่งตัว','style',[['style','จัดชุดวันนี้','spark'],['@spin','Spin สุ่มชุด','spin'],['@look','Look ลุคนิตยสาร','look'],['outfits','ชุดที่บันทึกไว้','cal'],['@profile','รูปร่างของฉัน','user']]]];
 const row=(x,c)=>{const act=x[0][0]==='@',on=!act&&S.view===x[0];return `<button class="it it-${c}" ${act?`data-act="${x[0].slice(1)}"`:`data-view="${x[0]}"`}${on?' aria-current="page"':''}><span class="pi">${ic(x[2])}</span><span>${x[1]}</span></button>`};
-$('#tabs').innerHTML=`<div class="nt">mYBase</div>`+MENU.map(([t,c,xs])=>`<div class="lbl">${t}</div>`+xs.map(x=>row(x,c)).join('')).join('')+`<div class="bottom">${row(['backup','สำรองข้อมูล','save'],'misc')}</div>`;
+$('#tabs').innerHTML=`<div class="nt">mYBase</div>`+MENU.map(([t,c,xs])=>`<div class="lbl">${t}</div>`+xs.map(x=>row(x,c)).join('')).join('');
 const fab=$('#fab');
 if(S.view==='closet'){fab.hidden=!GI().length;fab.innerHTML=ic('plus')+'เพิ่ม'+gName(S.group);fab.dataset.act='add-item'}
 else if(S.view==='outfits'){fab.hidden=!S.outfits.length;fab.innerHTML=ic('plus')+'บันทึกชุดวันนี้';fab.dataset.act='add-outfit'}
 else fab.hidden=true;
-({closet:renderCloset,style:renderStyle,outfits:renderOutfits,stats:renderStats,backup:renderBackup})[S.view]();
+({closet:renderCloset,style:renderStyle,outfits:renderOutfits,stats:renderStats})[S.view]();
 }
 function go(){const h=location.hash.slice(1);S.view=VIEWS.some(v=>v[0]===h)?h:'closet';render();window.scrollTo(0,0)}
 
@@ -905,9 +890,6 @@ $('#sort').addEventListener('change',e=>{S.sort=e.target.value;renderCloset()});
 $('#fab').addEventListener('click',e=>{const a=e.currentTarget.dataset.act;a==='add-item'?itemForm():outfitForm()});
 document.addEventListener('keydown',e=>{if(e.key!=='Escape')return;if($('#ov').classList.contains('open'))closeSheet();else if(document.body.classList.contains('navopen')){navOpen(false);$('#menuBtn').focus()}});
 window.addEventListener('hashchange',go);
-$('#dl').addEventListener('click',async()=>{try{await DL.save({filename:`wardrobe-backup-${today()}.json`,data:dump()});toast('บันทึกไฟล์สำรองแล้ว')}catch(e){toast('ยังไม่ได้บันทึกไฟล์ ลองคัดลอกข้อมูลแทน')}});
-$('#cp').addEventListener('click',async()=>{try{await navigator.clipboard.writeText(dump());toast('คัดลอกแล้ว')}catch(e){toast('คัดลอกไม่ได้ในเบราว์เซอร์นี้')}});
-$('#im').addEventListener('change',async e=>{const f=e.target.files[0];if(!f)return;await importText(await f.text());e.target.value=''});
 document.addEventListener('visibilitychange',async()=>{if(document.visibilityState==='visible'&&KEY&&!$('#ov').classList.contains('open')){try{await loadAll();render()}catch(e){}}});
 
 
