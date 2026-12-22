@@ -289,6 +289,7 @@ label.f,.lb{display:block;font-size:14px;color:var(--mute);margin:14px 0 5px}
 <script>
 {
 const IC={
+spin:'M12 3a9 9 0 1 0 9 9M12 3v4M21 3v5h-5M21 8a9 9 0 0 0-9-5M12 10a2 2 0 1 0 0 4 2 2 0 0 0 0-4z',
 top:'M8.5 3.5L3 6.5l2 4.2 2.6-1V20.5h8.8V9.7l2.6 1 2-4.2-5.5-3c-.8 1.6-2 2.5-3.5 2.5s-2.7-.9-3.5-2.5z',
 shirt:'M8.5 3.5L3 6.5l2 4.2 2.6-1V20.5h8.8V9.7l2.6 1 2-4.2-5.5-3L12 7zM12 7v13.5M14 11h.01M14 14.5h.01M14 18h.01',
 bottom:'M6.5 3.5h11l1 17h-4.3L12 10l-2.2 10.5H5.5zM6.5 7h11',
@@ -423,7 +424,7 @@ el.innerHTML=`<div class="bbar"><button class="btn sec" data-act="brands" aria-e
 function renderCloset(){
 const {m,last}=wearMap();
 renderBrands();
-$('#todaybox').innerHTML=S.group==='clothes'&&CL().length?`<button class="today" data-view-go="style"><span class="ti">${ic('spark')}</span><span><b>ขอชุดวันนี้</b><span>AI จับคู่จากเสื้อผ้าในตู้ของคุณ</span></span><span class="go">ขอเลย</span></button>`:'';
+$('#todaybox').innerHTML=S.group==='clothes'&&CL().length?`<button class="today" data-view-go="style"><span class="ti">${ic('spark')}</span><span><b>ขอชุดวันนี้</b><span>AI จับคู่จากเสื้อผ้าในตู้ของคุณ</span></span><span class="go">ขอเลย</span></button><button class="btn sec" data-act="spin" style="width:100%;margin:10px 0">${ic('spin')}Spin · สุ่มชุดด้วยวงล้อ</button>`:'';
 const hasSample=S.items.some(i=>i.sample);
 $('#samp').innerHTML=hasSample?`<div class="samp"><span>ตอนนี้มีข้อมูลตัวอย่างอยู่ในตู้</span><button class="link" data-act="rm-sample">ลบตัวอย่าง</button></div>`:'';
 const GS=GI(),isC=S.group==='clothes';
@@ -595,9 +596,9 @@ lastItemsView=S.view;
 for(const v of VIEWS)$('#v-'+v[0]).hidden=S.view!==v[0];
 $('#groups').hidden=!(S.view==='closet'||S.view==='stats');renderGroups();
 const nb=v=>{const x=VIEWS.find(y=>y[0]===v[0]);return `<button data-view="${v[0]}" ${S.view===v[0]?'aria-current="page"':''}>${ic(v[2]||x[2])}<span>${v[1]||x[1]}</span></button>`};
-const PROGS=[['items','คลังของ','gother','closet',[['closet','ของทั้งหมด','gother'],['stats','มูลค่า','chart']]],['style','ขอชุดวันนี้','spark','style',[['style','จัดชุดวันนี้','spark'],['outfits','ชุดที่บันทึกไว้','cal'],['@profile','รูปร่างและรูปของฉัน','user']]]];
+const PROGS=[['items','คลังของ','gother','closet',[['closet','ของทั้งหมด','gother'],['stats','มูลค่า','chart']]],['style','ขอชุดวันนี้','spark','style',[['style','จัดชุดวันนี้','spark'],['@spin','Spin · วงล้อสุ่มชุด','spin'],['outfits','ชุดที่บันทึกไว้','cal'],['@profile','รูปร่างและรูปของฉัน','user']]]];
 const cur=PROGS.find(pg=>pg[4].some(x=>x[0]===S.view));
-$('#tabs').innerHTML=`<div class="nt">mYBase</div>`+PROGS.map(pg=>{const on=cur===pg;return `<div class="pg pg-${pg[0]}"><button class="prog${on?' on':''}" data-view="${pg[3]}" aria-expanded="${on}"><span class="pi">${ic(pg[2])}</span><span>${pg[1]}</span>${ic('plus','i chev')}</button>${on?`<div class="sub">${pg[4].map(x=>x[0]==='@profile'?`<button data-act="profile">${ic(x[2])}<span>${x[1]}</span></button>`:nb(x)).join('')}</div>`:''}</div>`}).join('')+`<div class="bottom">${nb(['backup','สำรองและนำเข้าข้อมูล','save'])}</div>`;
+$('#tabs').innerHTML=`<div class="nt">mYBase</div>`+PROGS.map(pg=>{const on=cur===pg;return `<div class="pg pg-${pg[0]}"><button class="prog${on?' on':''}" data-view="${pg[3]}" aria-expanded="${on}"><span class="pi">${ic(pg[2])}</span><span>${pg[1]}</span>${ic('plus','i chev')}</button>${on?`<div class="sub">${pg[4].map(x=>x[0][0]==='@'?`<button data-act="${x[0].slice(1)}">${ic(x[2])}<span>${x[1]}</span></button>`:nb(x)).join('')}</div>`:''}</div>`}).join('')+`<div class="bottom">${nb(['backup','สำรองและนำเข้าข้อมูล','save'])}</div>`;
 const fab=$('#fab');
 if(S.view==='closet'){fab.hidden=!GI().length;fab.innerHTML=ic('plus')+'เพิ่ม'+gName(S.group);fab.dataset.act='add-item'}
 else if(S.view==='outfits'){fab.hidden=!S.outfits.length;fab.innerHTML=ic('plus')+'บันทึกชุดวันนี้';fab.dataset.act='add-outfit'}
@@ -760,6 +761,7 @@ else if(act==='tryon')tryOn(a);
 else if(act==='profile'){navOpen(false);profileForm()}
 else if(act==='m-prev'||act==='m-next'){const x=pd(stM+'-01');x.setMonth(x.getMonth()+(act==='m-prev'?-1:1));stM=ymd(x).slice(0,7);renderStats()}
 else if(act==='rm-sample')rmSample();
+else if(act==='spin')location.href='/spin';
 });
 $('#q').addEventListener('input',e=>{S.q=e.target.value;renderCloset()});
 $('#sort').addEventListener('change',e=>{S.sort=e.target.value;renderCloset()});

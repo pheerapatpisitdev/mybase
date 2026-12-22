@@ -1,4 +1,5 @@
 import PAGE from '../public/index.html';
+import SPIN_PAGE from '../public/spin.html';
 import ICON_SVG from '../public/icons/icon.svg';
 import FAVICON_ICO from '../public/icons/favicon.ico';
 import APPLE_ICON from '../public/icons/apple-touch-icon.png';
@@ -647,8 +648,8 @@ export default {
       if (url.pathname === '/manifest.webmanifest') {
         return new Response(MANIFEST, { headers: { 'content-type': 'application/manifest+json', 'cache-control': 'public, max-age=86400' } });
       }
-      if (url.pathname === '/' || url.pathname === '/index.html') {
-        return new Response(PAGE, { headers: { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-store', 'referrer-policy': 'no-referrer', 'x-frame-options': 'DENY' } });
+      if (['/', '/index.html', '/spin', '/spin/'].includes(url.pathname)) {
+        return new Response(url.pathname.startsWith('/spin') ? SPIN_PAGE : PAGE, { headers: { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-store', 'referrer-policy': 'no-referrer', 'x-frame-options': 'DENY' } });
       }
       return new Response('not found', { status: 404 });
     } catch (e) { console.log(e && e.stack); return json({ error: 'server' }, 500); }
@@ -701,6 +702,13 @@ async function onCron(event, env, ctx) {
 function page(t, d) { return new Response(`<!doctype html><meta charset=utf-8><meta name=viewport content="width=device-width,initial-scale=1"><body style="font:18px system-ui;padding:24px;max-width:520px;margin:auto"><h2>${t}</h2><p>${d}</p>`, { headers: { 'content-type': 'text/html; charset=utf-8' } }); }
 
 async function api(req, env, url) {
+  if (url.pathname === '/api/spin' && req.method === 'GET') {
+    const { results } = await env.DB.prepare('SELECT data FROM items ORDER BY updated DESC, id').all();
+    const items = results.map(row => JSON.parse(row.data))
+      .filter(i => isClothes(i) && !i.sample && i.photo && ['top','shirt','outer','bottom','jeans','shoes'].includes(i.cat))
+      .map(({ id, name, brand, color, cat, photo }) => ({ id, name, brand, color, cat, photo }));
+    return json({ items });
+  }
   // the owner chose a fully public page (13 Dec): no page key. Secrets stay server-side; the bot still answers its owner only.
   const parts = url.pathname.split('/').filter(Boolean); // api, x, id
   const m = req.method;

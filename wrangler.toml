@@ -36,3 +36,6 @@ fallthrough = true
 type = "Text"
 globs = ["**/*.svg"]
 fallthrough = true
+
+[assets]
+directory = "./assets"
