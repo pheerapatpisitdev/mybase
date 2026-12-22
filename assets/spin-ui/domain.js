@@ -2,6 +2,9 @@ export const categories = [
   ["top", "shirt", "outer"],
   ["bottom", "jeans"],
   ["shoes"],
+  ["belt"],
+  ["watch"],
+  ["socks"],
 ];
 export const wrap = (i, n) => (n ? ((i % n) + n) % n : 0);
 export function spinTarget(current, count, locked, row) {
@@ -13,9 +16,10 @@ export function selection(ids, outfit) {
   return outfit.map((v, k) => ids[k][v] ?? null);
 }
 export function restore(ids, look) {
-  if (!Array.isArray(look) || look.length !== 3 || !look.some(Boolean))
+  if (!Array.isArray(look) || ![3, ids.length].includes(look.length) || !look.some(Boolean))
     return null;
-  const positions = look.map((id, k) => (id === null ? 0 : ids[k].indexOf(id)));
+  look = ids.map((_, k) => look[k] ?? null); // looks saved before belts and watches have 3 slots
+  const positions = look.map((id, k) => (id === null || !ids[k].length ? 0 : ids[k].indexOf(id)));
   return positions.includes(-1) ? null : positions;
 }
 export function suggestions(ids, locked, selected, result) {

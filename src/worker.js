@@ -34,7 +34,7 @@ import { S2, parseCaption, textPrice, ITEM_LABEL } from './parse.js';
 const MODEL = '@cf/google/gemma-4-26b-a4b-it';
 // Groups drive everything: add a new group here (name, icon, cats) and the bot + page pick it up.
 const GROUPS = {
-  clothes: { name: 'เสื้อผ้า', icon: '👕', cats: { top: 'เสื้อ', shirt: 'เสื้อเชิ้ต', bottom: 'กางเกง/กระโปรง', jeans: 'ยีนส์', dress: 'ชุดเดรส', outer: 'แจ็กเก็ต', suit: 'ชุดสูท', tie: 'เนกไท', hat: 'หมวก', belt: 'เข็มขัด', shoes: 'รองเท้า', bag: 'กระเป๋า', acc: 'เครื่องประดับ', other: 'อื่น ๆ' } },
+  clothes: { name: 'เสื้อผ้า', icon: '👕', cats: { top: 'เสื้อ', shirt: 'เสื้อเชิ้ต', bottom: 'กางเกง/กระโปรง', jeans: 'ยีนส์', dress: 'ชุดเดรส', outer: 'แจ็กเก็ต', suit: 'ชุดสูท', tie: 'เนกไท', hat: 'หมวก', belt: 'เข็มขัด', shoes: 'รองเท้า', socks: 'ถุงเท้า', bag: 'กระเป๋า', acc: 'เครื่องประดับ', other: 'อื่น ๆ' } },
   elec: { name: 'อุปกรณ์ไฟฟ้า', icon: '🔌', cats: { phone: 'โทรศัพท์', computer: 'คอมพิวเตอร์/โน้ตบุ๊ก', tablet: 'แท็บเล็ต', camera: 'กล้อง/เลนส์', audio: 'หูฟัง/ลำโพง', wearable: 'นาฬิกา/อุปกรณ์สวมใส่', appliance: 'เครื่องใช้ไฟฟ้าในบ้าน', gadget: 'อุปกรณ์เสริม', eother: 'อื่น ๆ' } },
   goods: { name: 'ของใช้ทั่วไป', icon: '📦', cats: { home: 'ของใช้ในบ้าน', kitchen: 'เครื่องครัว', personal: 'ของใช้ส่วนตัว', tools: 'เครื่องมือ', sport: 'กีฬา/กลางแจ้ง', books: 'หนังสือ/เครื่องเขียน', gother: 'อื่น ๆ' } },
 };
@@ -42,7 +42,7 @@ const CATS = Object.assign({}, ...Object.values(GROUPS).map(g => g.cats));
 const GROUP_OF = Object.fromEntries(Object.entries(GROUPS).flatMap(([g, v]) => Object.keys(v.cats).map(c => [c, g])));
 const lastCat = g => Object.keys(GROUPS[g].cats).slice(-1)[0];
 const groupOf = it => GROUPS[it.group] ? it.group : (GROUP_OF[it.cat] || 'clothes');
-const CAT_ICON = { top: '👕', shirt: '👔', bottom: '🩳', jeans: '👖', dress: '👗', outer: '🧥', suit: '🤵', tie: '🪢', hat: '🧢', belt: '🔗', shoes: '👟', bag: '👜', acc: '💍', other: '🏷️',
+const CAT_ICON = { top: '👕', shirt: '👔', bottom: '🩳', jeans: '👖', dress: '👗', outer: '🧥', suit: '🤵', tie: '🪢', hat: '🧢', belt: '🔗', shoes: '👟', socks: '🧦', bag: '👜', acc: '💍', other: '🏷️',
   phone: '📱', computer: '💻', tablet: '📲', camera: '📷', audio: '🎧', wearable: '⌚', appliance: '🔌', gadget: '🔋', eother: '🔧',
   home: '🏠', kitchen: '🍳', personal: '🧴', tools: '🛠️', sport: '⚽', books: '📚', gother: '📦' };
 const APP_NAME = 'mYBase';
@@ -88,35 +88,54 @@ async function dropPhoto(env, path) { const m = /^\/p\/([0-9a-f]{32})$/.exec(pat
 // The 32 pieces already in Spin keep their own cut-outs (crops.json); originals in คลังของ are never changed.
 const SPIN_CATS = ['top', 'shirt', 'outer', 'bottom', 'jeans', 'shoes'];
 const SPIN_DAILY_MAX = 20; // cap on paid OpenAI pictures per day (Bangkok date)
+const SPIN_IMAGE_SINCE = Date.UTC(2026, 11, 22, 19, 45); // only clothes added after this get a paid OpenAI picture
+// which Spin row a piece goes in: clothes rows, plus belts and watches shown as props beside the outfit
+function spinSlot(i) {
+  if (!isClothes(i) || i.sample) return '';
+  if (SPIN_CATS.includes(i.cat)) return i.cat;
+  if (i.cat === 'belt') return 'belt';
+  if (i.cat === 'socks') return 'socks';
+  if (i.cat === 'acc' && /นาฬิกา|watch|seiko|casio|rolex|omega|tissot|citizen|g-?shock/i.test([i.name, i.brand, i.model].join(' '))) return 'watch';
+  return '';
+}
+// free background cut-out (Cloudflare Images, 5,000 a month) for belts, watches and socks
+async function freeCutout(env, src) {
+  const out = await env.IMAGES.input(new Blob([src.bytes]).stream())
+    .transform({ segment: 'foreground' })
+    .transform({ width: 900, height: 900, fit: 'scale-down' })
+    .output({ format: 'image/webp', quality: 85 });
+  return { bytes: new Uint8Array(await out.response().arrayBuffer()), mime: 'image/webp' };
+}
 async function cutoutBytes(env, id) {
   const r = await env.DB.prepare('SELECT mime,bytes FROM photos WHERE id=?').bind('c' + id).first();
   if (!r) return null;
   if (typeof r.bytes === 'string' && r.bytes.startsWith('parts:')) { const ps = await env.DB.prepare('SELECT data FROM photo_parts WHERE id=? ORDER BY seq').bind('c' + id).all(); return { mime: r.mime, bytes: unb64(ps.results.map(x => x.data).join('')) }; }
   return { mime: r.mime, bytes: typeof r.bytes === 'string' ? unb64(r.bytes) : new Uint8Array(r.bytes) };
 }
-// cron: draw the Spin picture for one new piece per run. Each photo is tried once only, so a failure never spends twice.
+// cron: one Spin picture per run. Belts and watches get the free cut-out (existing ones too);
+// new clothes get an OpenAI picture (paid, owner's choice). Each photo is tried once only, so a failure never spends twice.
 async function warmCutouts(env) {
-  if (!env.OPENAI_API_KEY) return;
   const day = 'spinimg_day:' + todayTH(); const used = +(await kvGet(env, day) || 0);
-  if (used >= SPIN_DAILY_MAX) return;
   const { results } = await env.DB.prepare('SELECT data FROM items ORDER BY updated DESC').all();
   for (const row of results) {
-    const i = JSON.parse(row.data); const m = /^\/p\/([0-9a-f]{32})$/.exec(i.photo || '');
-    if (!m || i.sample || !SPIN_CATS.includes(i.cat) || !isClothes(i)) continue;
-    if (SPIN_CROPS[(await sha(i.photo)).slice(0, 24)]) continue; // already has a cut-out made by the owner: keep it
+    const i = JSON.parse(row.data); const m = /^\/p\/([0-9a-f]{32})$/.exec(i.photo || ''); const slot = spinSlot(i);
+    if (!m || !slot) continue;
+    const prop = ['belt', 'watch', 'socks'].includes(slot);
+    if (!prop && SPIN_CROPS[(await sha(i.photo)).slice(0, 24)]) continue; // already has a cut-out made by the owner: keep it
     if (await kvGet(env, 'spinimg:' + m[1])) continue; // tried before
     if (await env.DB.prepare('SELECT 1 FROM photos WHERE id=?').bind('c' + m[1]).first()) continue;
-    if (Date.now() - (i.created || i.updated || 0) < 120e3 && (i.created || i.updated)) continue; // let the AI finish naming it first
-    await kvSet(env, 'spinimg:' + m[1], 'trying ' + Date.now()); await kvSet(env, day, used + 1);
+    if (prop ? !env.IMAGES : (!env.OPENAI_API_KEY || used >= SPIN_DAILY_MAX || !(i.created >= SPIN_IMAGE_SINCE))) continue;
+    if (Date.now() - (i.created || 0) < 120e3) continue; // let the AI finish naming it first
+    await kvSet(env, 'spinimg:' + m[1], 'trying ' + Date.now()); if (!prop) await kvSet(env, day, used + 1);
     try {
       const src = await photoBytes(env, i.photo); if (!src) { await kvSet(env, 'spinimg:' + m[1], 'no photo'); return; }
-      const out = await drawSpinImage(env, i, src);
+      const out = prop ? await freeCutout(env, src) : await drawSpinImage(env, i, src);
       if (out.bytes.length > 1500000) { // big pictures go into parts like other big photos
         const b = b64(out.bytes), n = Math.ceil(b.length / 900000);
         for (let k = 0; k < n; k++) await env.DB.prepare('INSERT OR REPLACE INTO photo_parts(id,seq,data) VALUES(?,?,?)').bind('c' + m[1], k, b.slice(k * 900000, (k + 1) * 900000)).run();
         await env.DB.prepare('INSERT OR REPLACE INTO photos(id,mime,bytes,created) VALUES(?,?,?,?)').bind('c' + m[1], out.mime, 'parts:' + n, Date.now()).run();
       } else await env.DB.prepare('INSERT OR REPLACE INTO photos(id,mime,bytes,created) VALUES(?,?,?,?)').bind('c' + m[1], out.mime, out.bytes, Date.now()).run();
-      await kvSet(env, 'spinimg:' + m[1], 'ok ' + JSON.stringify(out.usage || {}));
+      await kvSet(env, 'spinimg:' + m[1], 'ok ' + (prop ? 'free cut-out' : JSON.stringify(out.usage || {})));
     } catch (e) { console.log('spin image error', i.id, e && e.message); await kvSet(env, 'spinimg:' + m[1], 'failed ' + String(e && e.message).slice(0, 200)); }
     return; // one per run
   }
@@ -242,7 +261,7 @@ ${CAT_LIST}
 เรื่องสลิป: ถ้าเป็นสลิปโอนเงิน ให้ตอบแค่ kind=slip ไม่ต้องอ่านรายละเอียดในสลิป`;
 
 /* ---------------- Web lookup (Tavily keyless, optional TAVILY_API_KEY) ---------------- */
-const CAT_EN = { top: 'shirt top', shirt: 'shirt', bottom: 'pants', jeans: 'jeans', dress: 'dress', outer: 'jacket', suit: 'suit blazer', tie: 'necktie', hat: 'hat cap', belt: 'belt', shoes: 'shoes', bag: 'bag', acc: 'accessory', other: '', phone: 'smartphone', computer: 'laptop computer', tablet: 'tablet', camera: 'camera', audio: 'headphones speaker', wearable: 'smartwatch', appliance: 'appliance', gadget: 'accessory', eother: '', home: '', kitchen: 'kitchen', personal: '', tools: 'tool', sport: 'sports', books: 'book', gother: '' };
+const CAT_EN = { top: 'shirt top', shirt: 'shirt', bottom: 'pants', jeans: 'jeans', dress: 'dress', outer: 'jacket', suit: 'suit blazer', tie: 'necktie', hat: 'hat cap', belt: 'belt', shoes: 'shoes', socks: 'socks', bag: 'bag', acc: 'accessory', other: '', phone: 'smartphone', computer: 'laptop computer', tablet: 'tablet', camera: 'camera', audio: 'headphones speaker', wearable: 'smartwatch', appliance: 'appliance', gadget: 'accessory', eother: '', home: '', kitchen: 'kitchen', personal: '', tools: 'tool', sport: 'sports', books: 'book', gother: '' };
 async function webSearch(env, query) {
   const headers = { 'content-type': 'application/json' };
   if (env.TAVILY_API_KEY) headers.authorization = `Bearer ${env.TAVILY_API_KEY}`; else headers['X-Tavily-Access-Mode'] = 'keyless';
@@ -763,7 +782,8 @@ async function api(req, env, url) {
   if (url.pathname === '/api/spin' && req.method === 'GET') {
     const { results } = await env.DB.prepare('SELECT data FROM items ORDER BY updated DESC, id').all();
     const items = results.map(row => JSON.parse(row.data))
-      .filter(i => isClothes(i) && !i.sample && i.photo && SPIN_CATS.includes(i.cat))
+      .filter(i => i.photo && spinSlot(i))
+      .map(i => ({ ...i, cat: spinSlot(i) }))
       .map(({ id, name, brand, color, cat, photo }) => ({ id, name, brand, color, cat, photo, cut: /^\/p\/[0-9a-f]{32}$/.test(photo) ? '/c/' + photo.slice(3) : '' }));
     return json({ items });
   }
@@ -794,6 +814,7 @@ async function api(req, env, url) {
         body.items = ok;
       }
       body.photo = await normPhoto(env, body.photo);
+      if (parts[1] === 'items') body.created = prev && prev.created || (prev ? undefined : Date.now()); // new pieces from the web page get a time too (Spin picture only for new ones)
       if (prev && prev.photo && prev.photo !== body.photo) await dropPhoto(env, prev.photo);
       const s = JSON.stringify(body); if (s.length > 200000) return json({ error: 'too big' }, 413);
       await putRow(env, parts[1], body);

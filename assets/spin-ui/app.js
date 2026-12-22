@@ -17,16 +17,17 @@ const escape = (s) =>
         c
       ],
   );
-const groups = ["เสื้อ", "กางเกง", "รองเท้า"];
+const groups = ["เสื้อ", "กางเกง", "รองเท้า", "เข็มขัด", "นาฬิกา", "ถุงเท้า"];
+const ROWS = groups.length; // rows 3-5 (belt, watch, socks) are props beside the top: no stage arrows or drag
 const storageKey = "mybase.spin.looks.v1";
 let wardrobe,
   ids,
   names,
   colors,
   tones,
-  outfit = [0, 0, 0],
+  outfit = [0, 0, 0, 0, 0, 0],
   tab = 0,
-  locks = [false, false, false],
+  locks = [false, false, false, false, false, false],
   timer,
   saved = [];
 async function getJSON(url, opts) {
@@ -120,6 +121,7 @@ function label(k, i) {
 }
 function photo(k, i, x, y, w, h) {
   const it = wardrobe[k][i];
+  if (!it && k > 2) return "";
   if (!it)
     return `<text x="160" y="${y + h / 2}" text-anchor="middle" fill="#78776b" font-size="21">ยังไม่มีรูป${groups[k]}</text>`;
   const box = it.crop?.box || [0, 0, 100, 100];
@@ -137,16 +139,16 @@ function piece(k, i) {
   return photo(
     k,
     i,
-    [9, 44, 62][k],
-    short ? 313 : [26, 299, 620][k],
-    [302, 232, 196][k],
-    short ? 228 : [288, 314, 108][k],
+    [9, 44, 62, 0, 238, 0][k],
+    short ? 313 : [26, 299, 620, 236, 168, 112][k],
+    [302, 232, 196, 96, 82, 78][k],
+    short ? 228 : [288, 314, 108, 70, 124, 104][k],
   );
 }
 function figure() {
   return (
     '<svg class="man" viewBox="0 0 320 740">' +
-    [2, 1, 0]
+    [2, 1, 0, 3, 4, 5]
       .map((k) => {
         const n = ids[k].length,
           count = n <= 1 ? 1 : n === 2 ? 4 : n === 3 ? 6 : n;
@@ -166,7 +168,7 @@ function figure() {
 function model(o) {
   return (
     '<svg viewBox="0 0 320 740">' +
-    [2, 1, 0].map((k) => piece(k, o[k])).join("") +
+    [2, 1, 0, 3, 4, 5].map((k) => piece(k, o[k])).join("") +
     "</svg>"
   );
 }
@@ -187,7 +189,7 @@ function lock(k) {
   msg((locks[k] ? "ล็อก" : "ปลดล็อก") + groups[k] + "แล้ว");
 }
 function reset() {
-  outfit = [0, 0, 0];
+  outfit = Array(ROWS).fill(0);
   locks.fill(false);
   tab = ids.findIndex((row) => row.length);
   render();
@@ -212,20 +214,21 @@ function resizeWheel() {
 }
 new ResizeObserver(resizeWheel).observe(stage);
 function place(k, x) {
-  const y = [180, 455, 670][k];
+  const y = [180, 455, 670, 271, 230, 164][k],
+    small = k > 2; // belt and watch stand beside the outfit like props and turn in place
   tracks[k].forEach((node, i) => {
     let d = i - x;
     d -= tracks[k].length * Math.round(d / tracks[k].length);
     const a = Math.abs(d);
-    if (a >= 1.65) {
+    if (a >= (small ? 1 : 1.65)) {
       node.style.display = "none";
       return;
     }
     node.style.display = "";
     let side = Math.min(a, 1),
       s = 1 - 0.41 * side;
-    let dx = (pitch * Math.sin(d * 0.82)) / Math.sin(0.82),
-      dy = (k === 0 ? -1 : 1) * (k === 2 ? 9 : 38) * d * d;
+    let dx = ((small ? 0.35 : 1) * pitch * Math.sin(d * 0.82)) / Math.sin(0.82),
+      dy = small ? 0 : (k === 0 ? -1 : 1) * (k === 2 ? 9 : 38) * d * d;
     node.setAttribute(
       "transform",
       "translate(" +
@@ -233,14 +236,14 @@ function place(k, x) {
         " " +
         (y + dy) +
         ") rotate(" +
-        d * (k === 0 ? -17 : k === 1 ? 15 : 8) +
+        (d * [-17, 15, 8, 0, 0, 0][k] + [0, 0, 0, -9, 8, -6][k]) + // props lean a little, like a styled flat-lay
         ") scale(" +
         s +
         ") translate(-160 -" +
         y +
         ")",
     );
-    node.style.opacity = (1 - 0.57 * side) * Math.min(1, (1.65 - a) / 0.65);
+    node.style.opacity = small ? 1 - side : (1 - 0.57 * side) * Math.min(1, (1.65 - a) / 0.65);
   });
 }
 function motion(on) {
@@ -286,7 +289,7 @@ function pick(k, i) {
     Math.abs(delta) === 1
       ? delta
       : delta - ids[k].length * Math.round(delta / ids[k].length);
-  run([...outfit], to, [420, 420, 420]);
+  run([...outfit], to, Array(ROWS).fill(420));
 }
 function shuffle() {
   if (busy || drag) return;
@@ -294,7 +297,7 @@ function shuffle() {
   let to = outfit.map((x, k) => spinTarget(x, ids[k].length, locks[k], k));
   if (to.every((v, k) => v === outfit[k]))
     return msg("ไม่มีชิ้นอื่นให้สุ่มในแถวที่ปลดล็อก");
-  run([...outfit], to, [1650, 2250, 2850], true);
+  run([...outfit], to, [1650, 2250, 2850, 1950, 2550, 2350], true);
 }
 stage.addEventListener("pointerdown", (e) => {
   if (e.button || !e.isPrimary || busy || drag || e.target.closest("button"))
@@ -359,7 +362,7 @@ function release(e) {
       x = (d.x - r.left) / r.width;
     to[k] += x < 0.27 ? -1 : x > 0.73 ? 1 : 0;
   }
-  run(from, to, [390, 390, 390]);
+  run(from, to, Array(ROWS).fill(390));
 }
 for (const event of ["pointerup", "pointercancel", "lostpointercapture"])
   stage.addEventListener(event, release);
@@ -403,7 +406,7 @@ async function show(mode) {
         .map((it) => [it.id, it.name, it.color, it.brand]),
     );
     const prompt =
-      'แนะนำชุดภาษาไทยไม่เกิน 3 ชุดที่ต่างกัน เลือกหนึ่ง id ต่อแถวที่มีข้อมูล (เสื้อ กางเกง รองเท้า) ใช้เฉพาะ id ที่ให้ ตอบ JSON {"outfits":[{"title":"ชื่อลุค","why":"เหตุผลสั้น ๆ","items":["id"]}]} ข้อมูลแต่ละชิ้นคือ id ชื่อ สี ยี่ห้อ: ' +
+      'แนะนำชุดภาษาไทยไม่เกิน 3 ชุดที่ต่างกัน เลือกหนึ่ง id ต่อแถวที่มีข้อมูล (เสื้อ กางเกง รองเท้า เข็มขัด นาฬิกา ถุงเท้า) ใช้เฉพาะ id ที่ให้ ตอบ JSON {"outfits":[{"title":"ชื่อลุค","why":"เหตุผลสั้น ๆ","items":["id"]}]} ข้อมูลแต่ละชิ้นคือ id ชื่อ สี ยี่ห้อ: ' +
       JSON.stringify(choices);
     request = new AbortController();
     try {
@@ -466,7 +469,7 @@ function render() {
       : ic("bookmark") + " บันทึกลุค";
   $("controls").innerHTML = outfit
     .map((v, k) =>
-      ids[k].length < 2
+      k > 2 || ids[k].length < 2
         ? ""
         : [-1, 1]
             .map(
