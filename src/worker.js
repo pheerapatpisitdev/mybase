@@ -112,8 +112,8 @@ async function cutoutBytes(env, id) {
   if (typeof r.bytes === 'string' && r.bytes.startsWith('parts:')) { const ps = await env.DB.prepare('SELECT data FROM photo_parts WHERE id=? ORDER BY seq').bind('c' + id).all(); return { mime: r.mime, bytes: unb64(ps.results.map(x => x.data).join('')) }; }
   return { mime: r.mime, bytes: typeof r.bytes === 'string' ? unb64(r.bytes) : new Uint8Array(r.bytes) };
 }
-// cron: one Spin picture per run. Belts and watches get the free cut-out (existing ones too);
-// new clothes get an OpenAI picture (paid, owner's choice). Each photo is tried once only, so a failure never spends twice.
+// cron: one Spin picture per run. New clothes, belts, watches and socks get an OpenAI picture (paid, owner's choice Dec 23);
+// without an OpenAI key, props fall back to the free cut-out. Each photo is tried once only, so a failure never spends twice.
 async function warmCutouts(env) {
   const day = 'spinimg_day:' + todayTH(); const used = +(await kvGet(env, day) || 0);
   const { results } = await env.DB.prepare('SELECT data FROM items ORDER BY updated DESC').all();
@@ -124,18 +124,19 @@ async function warmCutouts(env) {
     if (!prop && SPIN_CROPS[(await sha(i.photo)).slice(0, 24)]) continue; // already has a cut-out made by the owner: keep it
     if (await kvGet(env, 'spinimg:' + m[1])) continue; // tried before
     if (await env.DB.prepare('SELECT 1 FROM photos WHERE id=?').bind('c' + m[1]).first()) continue;
-    if (prop ? !env.IMAGES : (!env.OPENAI_API_KEY || used >= SPIN_DAILY_MAX || !(i.created >= SPIN_IMAGE_SINCE))) continue;
+    const paid = !!env.OPENAI_API_KEY;
+    if (paid ? used >= SPIN_DAILY_MAX || !(i.created >= SPIN_IMAGE_SINCE) : !(prop && env.IMAGES)) continue;
     if (Date.now() - (i.created || 0) < 120e3) continue; // let the AI finish naming it first
-    await kvSet(env, 'spinimg:' + m[1], 'trying ' + Date.now()); if (!prop) await kvSet(env, day, used + 1);
+    await kvSet(env, 'spinimg:' + m[1], 'trying ' + Date.now()); if (paid) await kvSet(env, day, used + 1);
     try {
       const src = await photoBytes(env, i.photo); if (!src) { await kvSet(env, 'spinimg:' + m[1], 'no photo'); return; }
-      const out = prop ? await freeCutout(env, src) : await drawSpinImage(env, i, src);
+      const out = paid ? await drawSpinImage(env, { ...i, cat: slot }, src) : await freeCutout(env, src);
       if (out.bytes.length > 1500000) { // big pictures go into parts like other big photos
         const b = b64(out.bytes), n = Math.ceil(b.length / 900000);
         for (let k = 0; k < n; k++) await env.DB.prepare('INSERT OR REPLACE INTO photo_parts(id,seq,data) VALUES(?,?,?)').bind('c' + m[1], k, b.slice(k * 900000, (k + 1) * 900000)).run();
         await env.DB.prepare('INSERT OR REPLACE INTO photos(id,mime,bytes,created) VALUES(?,?,?,?)').bind('c' + m[1], out.mime, 'parts:' + n, Date.now()).run();
       } else await env.DB.prepare('INSERT OR REPLACE INTO photos(id,mime,bytes,created) VALUES(?,?,?,?)').bind('c' + m[1], out.mime, out.bytes, Date.now()).run();
-      await kvSet(env, 'spinimg:' + m[1], 'ok ' + (prop ? 'free cut-out' : JSON.stringify(out.usage || {})));
+      await kvSet(env, 'spinimg:' + m[1], 'ok ' + (paid ? JSON.stringify(out.usage || {}) : 'free cut-out'));
     } catch (e) { console.log('spin image error', i.id, e && e.message); await kvSet(env, 'spinimg:' + m[1], 'failed ' + String(e && e.message).slice(0, 200)); }
     return; // one per run
   }

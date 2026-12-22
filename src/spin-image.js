@@ -1,7 +1,7 @@
-// Spin picture for a NEW clothing upload: OpenAI redraws the garment as a clean, full-length product image.
+// Spin picture for a NEW clothing upload (clothes, and belts, watches and socks shown as props): OpenAI redraws the garment as a clean, full-length product image.
 // Costs the owner's OpenAI credit (about $0.05 per image, owner's choice Dec 23). The original photo is never changed.
 export const SPIN_IMAGE_MODEL = 'gpt-image-2.6-flare';
-const KIND = { top: 'top', shirt: 'shirt', outer: 'jacket', bottom: 'trousers', jeans: 'jeans', shoes: 'pair of shoes' };
+const KIND = { top: 'top', shirt: 'shirt', outer: 'jacket', bottom: 'trousers', jeans: 'jeans', shoes: 'pair of shoes', belt: 'belt', watch: 'wristwatch', socks: 'pair of socks' };
 
 export function spinPrompt(it) {
   const s = v => String(v || '').replace(/\s+/g, ' ').trim().slice(0, 160);
