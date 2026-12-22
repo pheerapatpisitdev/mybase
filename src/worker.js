@@ -1,3 +1,4 @@
+import { SPIN_MENU_VERSION, isSpinCommand, spinCommand, spinKeyboard, syncSpinMenu } from './telegram-spin.js';
 import PAGE from '../public/index.html';
 import SPIN_PAGE from '../public/spin.html';
 import ICON_SVG from '../public/icons/icon.svg';
@@ -311,6 +312,7 @@ const HELP = `วิธีใช้ 👇
 ✏️ หลังบันทึก พิมพ์แก้ชิ้นล่าสุดได้ เช่น <code>590</code> · <code>ยี่ห้อ Levi's</code> · <code>รุ่น 501</code> · <code>สี น้ำเงิน</code> · <code>ร้าน ตลาดนัด</code> · <code>ชื่อ ยีนส์ตัวโปรด</code> · <code>มือสอง 8</code>
 🔌 อุปกรณ์ไฟฟ้าใส่เพิ่มได้ <code>ซีเรียล ABC123</code> · <code>ประกัน 2027-06-30</code>
 🌐 /web เปิดหน้า mYBase
+🎡 /spin เปิดวงล้อสุ่มชุด
 💬 ถามบอตได้ทุกเรื่อง เช่น <code>มีเสื้อเชิ้ตกี่ตัว</code> · <code>พรุ่งนี้ไปประชุมควรใส่อะไรดี</code> บอตใช้ข้อมูลของและชุดของคุณตอบ /new เริ่มคุยเรื่องใหม่
 ❓ /help ดูวิธีใช้`;
 
@@ -327,7 +329,7 @@ async function onUpdate(env, u, origin) {
     if (msg && /^\/start/.test(msg.text || '')) {
       await kvSet(env, 'owner_id', from.id); owner = String(from.id);
       const link = await pageLink(env, origin);
-      await say(env, chat, `👋 สวัสดีครับ บอตนี้ผูกกับบัญชี Telegram ของคุณแล้ว คนอื่นใช้ไม่ได้\n\n${HELP}\n\n🔗 <a href="${link}">เปิดหน้า mYBase</a>`);
+      await say(env, chat, `👋 สวัสดีครับ บอตนี้ผูกกับบัญชี Telegram ของคุณแล้ว คนอื่นใช้ไม่ได้\n\n${HELP}\n\n🔗 <a href="${link}">เปิดหน้า mYBase</a>`, spinKeyboard(msg.chat.type === 'private'));
     } else if (msg) await say(env, chat, 'พิมพ์ /start เพื่อเริ่มใช้งานครับ');
     return;
   }
@@ -390,10 +392,14 @@ async function onUpdate(env, u, origin) {
   }
 
   const text = (msg.text || '').trim();
-  if (/^\/start|^\/help/.test(text)) { await say(env, chat, HELP); return; }
+  if (isSpinCommand(text)) {
+    await say(env, chat, '🎡 เลือกเสื้อ กางเกง และรองเท้าจากตู้ ล็อกชิ้นที่ชอบแล้วกด Spin ได้เลยครับ', spinKeyboard(msg.chat.type === 'private'));
+    return;
+  }
+  if (/^\/start|^\/help/.test(text)) { await say(env, chat, HELP, spinKeyboard(msg.chat.type === 'private')); return; }
   if (/^\/(?:new|clear|ล้างแชท)/.test(text)) { await env.DB.prepare('DELETE FROM kv WHERE k=?').bind('chat:' + chat).run(); await say(env, chat, '🧹 ล้างบทสนทนาแล้ว เริ่มคุยเรื่องใหม่ได้เลย'); return; }
   if (/^\/money|^\/สรุป/.test(text)) { await say(env, chat, 'mYBase ไม่มีรายรับรายจ่ายแล้ว ตอนนี้เก็บเฉพาะเสื้อผ้าและสิ่งของ\n\n' + HELP); return; }
-  if (/^\/web|^\/key/.test(text)) { await say(env, chat, `🔗 <a href="${await pageLink(env, origin)}">เปิดหน้า mYBase</a>`); return; }
+  if (/^\/web|^\/key/.test(text)) { await say(env, chat, `🔗 <a href="${await pageLink(env, origin)}">เปิดหน้า mYBase</a>`, spinKeyboard(msg.chat.type === 'private')); return; }
 
   let fileId = null;
   if (msg.photo && msg.photo.length) {
@@ -577,16 +583,15 @@ async function editItem(env, chat, text, p) {
   await say(env, chat, `✏️ แก้แล้ว\n\n${summary(it)}`, { reply_markup: itemKeyboard(it) });
 }
 
-const BOT_COMMANDS = [{ command: 'web', description: 'เปิดหน้า mYBase' }, { command: 'new', description: 'เริ่มคุยเรื่องใหม่กับ AI' }, { command: 'help', description: 'วิธีใช้' }];
+const BOT_COMMANDS = [{ command: 'web', description: 'เปิดหน้า mYBase' }, spinCommand, { command: 'new', description: 'เริ่มคุยเรื่องใหม่กับ AI' }, { command: 'help', description: 'วิธีใช้' }];
 const BOT_SHORT = 'เก็บข้อมูลเสื้อผ้า อุปกรณ์ไฟฟ้า และของใช้ ส่งรูป พิมพ์ เพิ่ม ตามด้วยชื่อของ หรือถามอะไรก็ได้';
 const BOT_DESC = 'mYBase แอปส่วนตัว ส่งรูปเสื้อผ้า อุปกรณ์ไฟฟ้า หรือของใช้ทั่วไปมาได้เลย หรือพิมพ์ เพิ่ม ตามด้วยชื่อของ AI จะช่วยแยกกลุ่ม หมวด ยี่ห้อ และรุ่นให้ ถามเรื่องของและชุดของคุณ หรือเรื่องอื่นได้อิสระ ดูทั้งหมดในหน้าเว็บด้วย /web';
-// the commands and descriptions changed when the income/expense part was removed (14 Dec); push them once
+// Existing owners get the menu on the next cron tick, without resetting the webhook.
 async function ensureBotText(env) {
-  if (await kvGet(env, 'bot_text') === '3') return;
-  const a = await tg(env, 'setMyCommands', { commands: BOT_COMMANDS });
-  await tg(env, 'setMyShortDescription', { short_description: BOT_SHORT });
-  await tg(env, 'setMyDescription', { description: BOT_DESC });
-  if (a && a.ok) await kvSet(env, 'bot_text', '3');
+  if (!env.TELEGRAM_BOT_TOKEN || await kvGet(env, 'bot_text') === SPIN_MENU_VERSION) return;
+  const owner = await kvGet(env, 'owner_id');
+  const verified = await syncSpinMenu(owner, BOT_COMMANDS, (method, body) => tg(env, method, body));
+  if (verified) await kvSet(env, 'bot_text', SPIN_MENU_VERSION);
 }
 // one-time rename of the bot's display name/description (the @username can't be changed by API)
 async function ensureBotProfile(env) {
@@ -649,7 +654,14 @@ export default {
         return new Response(MANIFEST, { headers: { 'content-type': 'application/manifest+json', 'cache-control': 'public, max-age=86400' } });
       }
       if (['/', '/index.html', '/spin', '/spin/'].includes(url.pathname)) {
-        return new Response(url.pathname.startsWith('/spin') ? SPIN_PAGE : PAGE, { headers: { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-store', 'referrer-policy': 'no-referrer', 'x-frame-options': 'DENY' } });
+        const spin = url.pathname.startsWith('/spin');
+        const headers = { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-store', 'referrer-policy': 'no-referrer' };
+        if (spin) {
+          headers['content-security-policy'] = "frame-ancestors https://web.telegram.org";
+          // Deployment readiness only. No Telegram identifiers or credentials.
+          if (req.method === 'HEAD' && await kvGet(env, 'bot_text') === SPIN_MENU_VERSION) headers['x-spin-menu'] = 'verified';
+        } else headers['x-frame-options'] = 'DENY';
+        return new Response(spin ? SPIN_PAGE : PAGE, { headers });
       }
       return new Response('not found', { status: 404 });
     } catch (e) { console.log(e && e.stack); return json({ error: 'server' }, 500); }
