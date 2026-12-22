@@ -58,10 +58,24 @@ function put(k, x, y, w, h, deg = 0) {
 const has = (k) => pick[k] >= 0 && rows[k][pick[k]];
 function title() {
   const top = has(1) ? rows[1][pick[1]] : rows[0][pick[0]];
-  return esc(top?.crop?.title || top?.name || "Look");
+  return top?.crop?.title || top?.name || "Look";
+}
+// plain SVG text, wrapped by words, so the page also looks right when saved as a picture
+function lines(text, max, n) {
+  const out = [];
+  for (const w of String(text).split(/\s+/)) {
+    const last = out[out.length - 1];
+    if (last && (last + " " + w).length <= max) out[out.length - 1] = last + " " + w;
+    else out.push(w.length > max ? w.slice(0, max - 1) + "…" : w);
+  }
+  if (out.length > n) out.length = n, (out[n - 1] = out[n - 1].replace(/…?$/, "…"));
+  return out;
+}
+function textBlock(x, y, gap, cls, list) {
+  return `<text class="${cls}">` + list.map((l, i) => `<tspan x="${x}" y="${y + i * gap}">${esc(l)}</tspan>`).join("") + "</text>";
 }
 function caption() {
-  return [0, 1, 2, 3].filter(has).map((k) => esc(rows[k][pick[k]].crop?.title || rows[k][pick[k]].name)).join(" · ");
+  return [1, 0, 2, 3].filter(has).map((k) => rows[k][pick[k]].crop?.title || rows[k][pick[k]].name);
 }
 // A: tall editorial page. The shirt sits a little higher and longer than the jacket, so its collar and cuffs show.
 function magazine() {
@@ -70,14 +84,14 @@ function magazine() {
     `<rect width="360" height="640" fill="#f2ede2"/>` +
     `<text x="22" y="40" class="mast">mYBase</text><line x1="22" y1="54" x2="338" y2="54" class="rule"/>` +
     `<text x="22" y="84" class="no">No.${no}</text>` +
-    `<foreignObject x="20" y="92" width="150" height="120"><div xmlns="http://www.w3.org/1999/xhtml" class="head">${title()}</div></foreignObject>` +
-    put(0, jacket ? 150 : 140, jacket ? 58 : 66, jacket ? 190 : 200, jacket ? 214 : 206) +
-    (jacket ? put(1, 140, 74, 210, 206) : "") +
-    put(4, 196, 268, 96, 40, -4) +
-    put(2, 158, 270, 176, 300) +
-    put(3, 168, 548, 150, 66, -3) +
-    put(5, 34, 470, 62, 90, -12) +
-    `<foreignObject x="20" y="330" width="130" height="130"><div xmlns="http://www.w3.org/1999/xhtml" class="cap">${caption()}</div></foreignObject>` +
+    textBlock(22, 120, 30, "head", lines(title(), 10, 3)) +
+    put(2, 104, 236, 292, 300) +
+    put(0, jacket ? 142 : 150, jacket ? 58 : 66, jacket ? 216 : 196, jacket ? 216 : 196) +
+    (jacket ? put(1, 154, 76, 192, 192) : "") +
+    put(3, 206, 560, 140, 58, -3) +
+    put(5, 30, 470, 64, 96, -12) +
+    put(4, 92, 520, 100, 70, 8) +
+    textBlock(22, 360, 17, "cap", caption().flatMap((t) => lines(t, 20, 1))) +
     `<line x1="22" y1="620" x2="338" y2="620" class="rule"/><text x="22" y="634" class="foot">WARDROBE STYLE</text>`
   );
 }
@@ -86,12 +100,12 @@ function flat() {
   const jacket = has(1);
   return (
     `<rect width="360" height="640" fill="url(#linen)"/>` +
-    put(0, 8, 40, 214, 300, -2) +
-    (jacket ? put(1, 0, 64, 214, 290, -2) : "") +
-    put(2, 196, 70, 160, 380, 3) +
-    put(3, 18, 380, 170, 150, -14) +
-    put(5, 248, 360, 70, 110, 8) +
-    put(4, 150, 500, 130, 110, 6) +
+    put(0, 4, 44, 228, 228, -3) +
+    (jacket ? put(1, 18, 58, 200, 200, -3) : "") +
+    put(2, 128, 64, 280, 300, 4) +
+    put(3, 0, 340, 200, 170, -14) +
+    put(5, 252, 470, 72, 110, 10) +
+    put(4, 110, 500, 140, 100, -6) +
     `<text x="20" y="612" class="foot">mYBase · No.${no}</text>`
   );
 }
@@ -126,5 +140,10 @@ function setLayout(l) {
   localStorage.setItem("look-layout", l);
   render();
 }
-Object.assign(window, { shuffle, next, setLayout });
+// setPick lets another page (or a test) open a chosen look: one index per row, -1 for none
+function setPick(p) {
+  pick = rows.map((row, k) => (Number.isInteger(p[k]) && p[k] < row.length ? p[k] : -1));
+  render();
+}
+Object.assign(window, { shuffle, next, setLayout, setPick });
 init().catch(() => ($("loading").textContent = "เปิดไม่สำเร็จ ลองใหม่อีกครั้ง"));
