@@ -58,6 +58,13 @@ body.navopen .navov{display:block}
 nav.tabs .nh{display:flex;align-items:center;gap:8px;font:600 15px Prompt,sans-serif;margin:16px 6px 6px;padding:8px 10px;border-radius:12px;color:#fff}
 nav.tabs .nh.items{background:#24467a}nav.tabs .nh.misc{background:none;color:var(--mute);font-size:13px;padding:4px 10px;margin-top:20px}
 nav.tabs .nt{font:600 22px Prompt,sans-serif;padding:4px 16px 10px;letter-spacing:.02em}
+nav.tabs .lbl{font:500 12.5px Prompt,sans-serif;color:var(--mute);padding:14px 12px 4px;letter-spacing:.03em}
+nav.tabs button.it{--pc:light-dark(#2c5596,#86aef0);display:flex;align-items:center;gap:12px;width:100%;min-height:48px;padding:0 10px;border:0;border-radius:12px;background:none;font:500 15.5px Prompt,sans-serif;color:var(--ink);text-align:start}
+nav.tabs button.it-style{--pc:light-dark(#6446c0,#b9a2ff)}nav.tabs button.it-misc{--pc:light-dark(#6b7280,#9ca3af)}
+nav.tabs button.it .pi{width:32px;height:32px;border-radius:10px;background:var(--pc);color:#fff;display:grid;place-items:center;flex:none}
+nav.tabs button.it .pi svg{width:18px;height:18px;stroke-width:2}
+nav.tabs button.it:hover{background:color-mix(in srgb,var(--pc) 8%,transparent)}
+nav.tabs button.it[aria-current=page]{background:color-mix(in srgb,var(--pc) 14%,transparent);font-weight:600}
 nav.tabs .pg{--pc:light-dark(#2c5596,#86aef0);border-top:1px solid var(--line);padding:6px 0}
 nav.tabs .pg:first-of-type{border-top:0}
 nav.tabs .pg-style{--pc:light-dark(#6446c0,#b9a2ff)}
@@ -290,6 +297,7 @@ label.f,.lb{display:block;font-size:14px;color:var(--mute);margin:14px 0 5px}
 {
 const IC={
 spin:'M12 3a9 9 0 1 0 9 9M12 3v4M21 3v5h-5M21 8a9 9 0 0 0-9-5M12 10a2 2 0 1 0 0 4 2 2 0 0 0 0-4z',
+look:'M5 3h14v18H5zM8 7h8M8 10h3M13 10h3v7h-3zM8 13h3M8 16h3',
 top:'M8.5 3.5L3 6.5l2 4.2 2.6-1V20.5h8.8V9.7l2.6 1 2-4.2-5.5-3c-.8 1.6-2 2.5-3.5 2.5s-2.7-.9-3.5-2.5z',
 shirt:'M8.5 3.5L3 6.5l2 4.2 2.6-1V20.5h8.8V9.7l2.6 1 2-4.2-5.5-3L12 7zM12 7v13.5M14 11h.01M14 14.5h.01M14 18h.01',
 bottom:'M6.5 3.5h11l1 17h-4.3L12 10l-2.2 10.5H5.5zM6.5 7h11',
@@ -598,9 +606,10 @@ lastItemsView=S.view;
 for(const v of VIEWS)$('#v-'+v[0]).hidden=S.view!==v[0];
 $('#groups').hidden=!(S.view==='closet'||S.view==='stats');renderGroups();
 const nb=v=>{const x=VIEWS.find(y=>y[0]===v[0]);return `<button data-view="${v[0]}" ${S.view===v[0]?'aria-current="page"':''}>${ic(v[2]||x[2])}<span>${v[1]||x[1]}</span></button>`};
-const PROGS=[['items','คลังของ','gother','closet',[['closet','ของทั้งหมด','gother'],['stats','มูลค่า','chart']]],['style','ขอชุดวันนี้','spark','style',[['style','จัดชุดวันนี้','spark'],['@spin','Spin · วงล้อสุ่มชุด','spin'],['@look','Look · ลุคแบบนิตยสาร','spin'],['outfits','ชุดที่บันทึกไว้','cal'],['@profile','รูปร่างและรูปของฉัน','user']]]];
-const cur=PROGS.find(pg=>pg[4].some(x=>x[0]===S.view));
-$('#tabs').innerHTML=`<div class="nt">mYBase</div>`+PROGS.map(pg=>{const on=cur===pg;return `<div class="pg pg-${pg[0]}"><button class="prog${on?' on':''}" data-view="${pg[3]}" aria-expanded="${on}"><span class="pi">${ic(pg[2])}</span><span>${pg[1]}</span>${ic('plus','i chev')}</button>${on?`<div class="sub">${pg[4].map(x=>x[0][0]==='@'?`<button data-act="${x[0].slice(1)}">${ic(x[2])}<span>${x[1]}</span></button>`:nb(x)).join('')}</div>`:''}</div>`}).join('')+`<div class="bottom">${nb(['backup','สำรองและนำเข้าข้อมูล','save'])}</div>`;
+// Side menu (Dec 23, owner asked for something simpler): one flat list in two small groups, each row an icon + a short name.
+const MENU=[['ตู้ของฉัน','items',[['closet','ของทั้งหมด','gother'],['stats','มูลค่าของ','chart']]],['แต่งตัว','style',[['style','จัดชุดวันนี้','spark'],['@spin','Spin สุ่มชุด','spin'],['@look','Look ลุคนิตยสาร','look'],['outfits','ชุดที่บันทึกไว้','cal'],['@profile','รูปร่างของฉัน','user']]]];
+const row=(x,c)=>{const act=x[0][0]==='@',on=!act&&S.view===x[0];return `<button class="it it-${c}" ${act?`data-act="${x[0].slice(1)}"`:`data-view="${x[0]}"`}${on?' aria-current="page"':''}><span class="pi">${ic(x[2])}</span><span>${x[1]}</span></button>`};
+$('#tabs').innerHTML=`<div class="nt">mYBase</div>`+MENU.map(([t,c,xs])=>`<div class="lbl">${t}</div>`+xs.map(x=>row(x,c)).join('')).join('')+`<div class="bottom">${row(['backup','สำรองข้อมูล','save'],'misc')}</div>`;
 const fab=$('#fab');
 if(S.view==='closet'){fab.hidden=!GI().length;fab.innerHTML=ic('plus')+'เพิ่ม'+gName(S.group);fab.dataset.act='add-item'}
 else if(S.view==='outfits'){fab.hidden=!S.outfits.length;fab.innerHTML=ic('plus')+'บันทึกชุดวันนี้';fab.dataset.act='add-outfit'}
