@@ -145,7 +145,7 @@ function piece(k, i) {
     k,
     i,
     [9, 26, 62, 286, 312, 0][k],
-    short ? 306 : [26, 292, 636, 360, 228, 112][k],
+    short ? 306 : [26, 266, 636, 360, 228, 112][k],
     [302, 268, 196, 128, 84, 78][k],
     short ? 250 : [288, 340, 100, 90, 130, 104][k],
   );
@@ -219,7 +219,7 @@ function resizeWheel() {
 }
 new ResizeObserver(resizeWheel).observe(stage);
 function place(k, x) {
-  const y = [180, 461, 686, 405, 293, 164][k],
+  const y = [180, 435, 686, 405, 293, 164][k],
     px = [160, 160, 160, 350, 354, 39][k], // props turn around their own middle
     small = k > 2; // belt and watch stand beside the outfit like props and turn in place
   tracks[k].forEach((node, i) => {
@@ -478,18 +478,7 @@ function render() {
     savedIndex() >= 0
       ? ic("bookmark-check") + " บันทึกแล้ว"
       : ic("bookmark") + " บันทึกลุค";
-  $("controls").innerHTML = outfit
-    .map((v, k) =>
-      k > 2 || ids[k].length < 2
-        ? ""
-        : [-1, 1]
-            .map(
-              (d) =>
-                `<button style="--y:${[33, 65, 90][k]}%" class="circle arrow ${d > 0 ? "next" : ""}" aria-label="${groups[k]}${d > 0 ? "ถัดไป" : "ก่อนหน้า"}" onclick="${locks[k] ? "lock(" + k + ")" : "pick(" + k + "," + (v + d) + ")"}">${ic(locks[k] ? "lock" : d > 0 ? "chevron-right" : "chevron-left")}</button>`,
-            )
-            .join(""),
-    )
-    .join("");
+  $("controls").innerHTML = ""; // no stage arrows: swipe or drag a row to change it (owner's ask, Dec 23)
   $("left").innerHTML =
     `<div class="row"><h2>ชุดที่เลือก</h2><span class="count">${outfit.filter((v, k) => wardrobe[k][v]).length} ชิ้น</span></div>` +
     outfit
