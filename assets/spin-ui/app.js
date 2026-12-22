@@ -153,7 +153,7 @@ function piece(k, i) {
 function figure() {
   return (
     '<svg class="man" viewBox="0 0 320 740">' +
-    [2, 1, 0, 3, 4, 5]
+    [2, 1, 3, 4, 5, 0]
       .map((k) => {
         const n = ids[k].length,
           count = n <= 1 ? 1 : n === 2 ? 4 : n === 3 ? 6 : n;
@@ -173,7 +173,7 @@ function figure() {
 function model(o) {
   return (
     '<svg viewBox="0 0 320 740">' +
-    [2, 1, 0, 3, 4, 5].map((k) => piece(k, o[k])).join("") +
+    [2, 1, 3, 4, 5, 0].map((k) => piece(k, o[k])).join("") +
     "</svg>"
   );
 }
@@ -225,6 +225,7 @@ function place(k, x) {
     let d = i - x;
     d -= tracks[k].length * Math.round(d / tracks[k].length);
     const a = Math.abs(d);
+    node.dataset.depth = a;
     if (a >= (small ? 1 : 1.65)) {
       node.style.display = "none";
       return;
@@ -250,6 +251,10 @@ function place(k, x) {
     );
     node.style.opacity = small ? 1 - side : (1 - 0.57 * side) * Math.min(1, (1.65 - a) / 0.65);
   });
+  // the piece nearest the middle is drawn last, so the faded pieces waiting at the sides stay behind it
+  const order = [...tracks[k]].sort((p, q) => q.dataset.depth - p.dataset.depth);
+  const parent = tracks[k][0]?.parentNode;
+  if (parent && order.some((n, i) => parent.children[i] !== n)) order.forEach((n) => parent.appendChild(n));
 }
 function motion(on) {
   busy = on;
