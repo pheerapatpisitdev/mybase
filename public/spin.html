@@ -1,0 +1,721 @@
+<!DOCTYPE html>
+<html lang="th"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="robots" content="noindex"><meta name="theme-color" content="#f1f2ee"><title>วงล้อจับคู่ชุด · mYBase</title>
+<link rel="icon" href="/icon.svg" type="image/svg+xml"><link rel="apple-touch-icon" href="/apple-touch-icon.png"><link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin><link href="https://fonts.googleapis.com/css2?family=Big+Shoulders+Display:wght@300;700;800&family=IBM+Plex+Mono:wght@400;500;600&family=IBM+Plex+Sans+Thai:wght@400;500;600&family=Kanit:wght@300;600;700&display=swap" rel="stylesheet">
+<style>
+/* หน้าตาตาม Hunting Tooth closet: พื้นกระดาษสว่างอย่างเดียว เพราะเสื้อผ้าสีเข้มจะจมบนพื้นมืด */
+:root{color-scheme:light;--paper:#f1f2ee;--panel:#fafaf7;--ink:#101113;--ink2:#56585d;--ink3:#a3a5a6;--line:rgba(16,17,19,.14);--signal:#d3261d;
+--mono:"IBM Plex Mono","IBM Plex Sans Thai",ui-monospace,Menlo,monospace;--disp:"Big Shoulders Display","Kanit","Arial Narrow",sans-serif}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%;margin:0}
+body{background:var(--paper);color:var(--ink);font:500 13px/1.45 var(--mono);display:flex;flex-direction:column;overflow:hidden;-webkit-font-smoothing:antialiased}
+button{font:inherit;letter-spacing:inherit;color:inherit;background:none;border:0;padding:0;margin:0;cursor:pointer}
+button:disabled{cursor:default;color:var(--ink3)}
+:focus-visible{outline:2px solid var(--signal);outline-offset:2px}
+h2,h3,p,ol,ul{margin:0;padding:0;list-style:none;font:inherit}
+[hidden]{display:none!important}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+.hdr{display:flex;align-items:center;flex:none;border-bottom:1px solid var(--line);background:var(--paper);position:relative;z-index:70}
+.bar{flex:1;display:flex;align-items:center;gap:22px;height:52px;padding:0 20px}
+.mark{display:flex;align-items:baseline;gap:12px;white-space:nowrap}
+.mark b{font:800 25px/1 var(--disp);letter-spacing:.045em}
+.mark span{color:var(--ink2)}
+.formula{flex:1;color:var(--ink2);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.formula em{font-style:normal;color:var(--signal)}
+.tools{display:flex;gap:8px}
+.tools button{height:30px;padding:0 12px;border:1px solid var(--line);white-space:nowrap}
+.tools button:hover:not(:disabled){border-color:var(--ink)}
+#add{background:var(--ink);color:var(--paper);border-color:var(--ink)}
+#add:hover{background:var(--signal);border-color:var(--signal)}
+@media (max-width:1100px){.formula{display:none}.bar{justify-content:space-between}}
+@media (max-width:820px){.bar{padding:0 12px;gap:10px}.mark span{display:none}.tools button{padding:0 9px}#snd,#add{display:none}}
+#app{position:relative;flex:1;min-height:0;overflow:hidden}
+#stage{position:absolute;inset:0;overflow:hidden;touch-action:none;cursor:grab;user-select:none;-webkit-user-select:none}
+#stage.drag{cursor:grabbing}
+#gears{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;overflow:visible}
+#gears *{fill:none;stroke:rgba(16,17,19,.2);stroke-width:1;vector-effect:non-scaling-stroke}
+#gears .body{fill:rgba(255,255,255,.46)}
+#gears .pitch{stroke-dasharray:2 6}
+.g{position:absolute;left:0;top:0;cursor:pointer;visibility:hidden}
+#rail.moving .g{will-change:transform,opacity}
+.g img{display:block;width:100%;height:100%;pointer-events:none;filter:drop-shadow(0 16px 18px rgba(16,17,19,.17));transition:filter .3s}
+.g.photo img{border-radius:10px;object-fit:cover}
+.g.dirty img{filter:grayscale(1) opacity(.4)}
+.g .tag{position:absolute;left:50%;top:-20px;transform:translateX(-50%);white-space:nowrap;font-size:12px;color:var(--ink2);opacity:var(--f,0);pointer-events:none}
+.g.bot .tag{left:auto;right:-8px;top:10px;transform:translateX(100%)}
+.g.held .tag,.g.dirty .tag{opacity:1;color:var(--signal)}
+.g.held .tag::after{content:" · ล็อก"}
+.g.dirty .tag::after{content:" · รอซัก"}
+.g.held.dirty .tag::after{content:" · ล็อก · รอซัก"}
+.g .stamp{position:absolute;left:50%;top:44%;transform:translate(-50%,-50%) rotate(-10deg);padding:3px 12px 4px;border:2px solid var(--signal);color:var(--signal);background:rgba(241,242,238,.88);font:800 26px/1 var(--disp);letter-spacing:.16em;display:none;pointer-events:none;white-space:nowrap}
+.g.bot .stamp{top:30%}
+.g.dirty .stamp{display:block;opacity:calc(1 - var(--f,0)*.75)}
+.g.free svg{display:block;width:100%;height:100%;overflow:visible}
+.g.free svg *{fill:none;stroke:var(--signal);stroke-width:1.6;vector-effect:non-scaling-stroke;stroke-linecap:round;stroke-linejoin:round}
+.g.free .tag{left:50%;right:auto;top:auto;bottom:-40px;transform:translateX(-50%);opacity:1;color:var(--signal);text-align:center;line-height:1.5}
+.pt{position:absolute;width:0;height:0;border:6px solid transparent;margin-top:-6px;z-index:40;pointer-events:none}
+#ptL{border-left-color:var(--signal);margin-left:-12px}
+#ptR{border-right-color:var(--signal)}
+#hint{position:absolute;left:50%;top:14px;transform:translateX(-50%);z-index:45;color:var(--ink2);white-space:nowrap;pointer-events:none;transition:opacity .6s;font-size:12px}
+#hint.off{opacity:0}
+#mini{display:none}
+.panel{position:absolute;z-index:50}
+.panel h2{color:var(--ink2);font-size:12px;border-top:1px solid var(--line);padding-top:10px;margin-top:14px}
+.lnk{color:var(--ink2);border-bottom:1px solid var(--line);padding-bottom:1px}
+.lnk:hover{color:var(--ink);border-color:var(--ink)}
+.chip{display:inline-block;flex:none;width:14px;height:18px;background:linear-gradient(var(--a) 0 50%,var(--b) 50%);border:1px solid rgba(16,17,19,.18)}
+#cal{left:0;top:0;width:330px;padding:20px 64px 24px 24px;background:linear-gradient(90deg,var(--paper) 74%,transparent);max-height:100%;overflow:auto}
+#cDate{color:var(--ink2)}
+.dayrow{display:flex;align-items:flex-end;gap:8px;margin:6px 0 8px;line-height:1}
+.dayrow .lbl{writing-mode:vertical-rl;transform:rotate(180deg);color:var(--ink2);font-size:12px;padding-top:4px}
+.dayrow .num{font:800 132px/.78 var(--disp);letter-spacing:-.01em;font-variant-numeric:tabular-nums}
+.dayrow .of{font:300 44px/.9 var(--disp);color:var(--ink2);letter-spacing:.02em}
+#cRel{color:var(--ink2)}
+#cRel b{font-weight:600;color:var(--signal)}
+#cToday{display:flex;align-items:center;gap:9px;flex-wrap:wrap;margin-top:8px;min-height:20px}
+#cToday .none{color:var(--ink2);font-weight:400}
+#week li button{display:flex;align-items:center;gap:9px;width:100%;padding:5px 4px 5px 0;text-align:left;border-bottom:1px solid transparent}
+#week li button:hover:not(:disabled){border-color:var(--line)}
+#week .wd{width:62px;color:var(--ink2);white-space:nowrap}
+#week .cd{white-space:nowrap}
+#week li.now .wd{color:var(--signal);font-weight:600}
+#week li.on .cd{font-weight:600}
+#week li.on button::after{content:"◂";margin-left:auto;color:var(--ink)}
+#week li.none .cd{color:var(--ink3)}
+.why{font:400 12.5px/1.6 var(--mono);color:var(--ink2);margin-top:8px}
+.why b{font-weight:600;color:var(--ink)}
+#side{right:0;top:0;width:372px;padding:20px 22px 24px 58px;max-height:100%;overflow:auto;background:linear-gradient(270deg,var(--paper) 80%,transparent)}
+.tabs{display:flex;gap:16px;margin-bottom:10px}
+.tabs button{color:var(--ink2);padding-bottom:3px;border-bottom:1px solid transparent}
+.tabs button[aria-selected=true]{color:var(--ink);border-color:var(--ink)}
+#mStat{color:var(--ink2);margin-bottom:10px}
+#mStat b{color:var(--ink);font-weight:600}
+#mapWrap{overflow-x:auto;padding:4px 4px 6px;margin:-4px}
+#map{position:relative;display:grid;gap:3px;align-items:center}
+#map .h{height:26px;display:flex;flex-direction:column;align-items:center;justify-content:flex-end;font-size:11px;color:var(--ink2);gap:2px;letter-spacing:0;white-space:nowrap;overflow:hidden}
+#map.dense .h b{display:none}
+#map .h b{font-weight:500}
+#map .h.on{color:var(--ink)}
+#map .h.on b{font-weight:600}
+#map .h i{width:100%;height:5px;background:var(--b);border:1px solid rgba(16,17,19,.18)}
+#map .r{font-size:12px;color:var(--ink2);white-space:nowrap;text-align:left;overflow:hidden;text-overflow:ellipsis}
+#map .r.on{color:var(--ink);font-weight:600}
+#map .c{position:relative;height:23px;background:linear-gradient(var(--a) 0 50%,var(--b) 50%);outline:1px solid rgba(16,17,19,.12);outline-offset:-1px}
+#map.tall .c{height:15px}
+#map .c.dirty{opacity:.22}
+#map .c.worn::after{content:"";position:absolute;left:50%;top:50%;width:7px;height:7px;margin:-3.5px;border-radius:50%;background:var(--panel);box-shadow:0 0 0 1.5px var(--ink)}
+#map .c.today{outline:2px solid var(--signal);outline-offset:1px;z-index:2}
+#map .c.cur{box-shadow:0 0 0 2px var(--paper),0 0 0 4px var(--ink);z-index:3}
+#map .c:hover{z-index:4;box-shadow:0 0 0 2px var(--paper),0 0 0 3px var(--ink2)}
+.legend{font:400 12.5px/1.55 var(--mono);color:var(--ink2);margin-top:12px}
+.legend i{display:inline-block;vertical-align:-1px;width:9px;height:9px;margin-right:4px}
+.legend .k1{border-radius:50%;background:var(--panel);box-shadow:0 0 0 1.5px var(--ink)}
+.legend .k2{outline:2px solid var(--signal);outline-offset:-1px}
+.legend .k3{outline:2px solid var(--ink);outline-offset:-1px}
+#addRow{display:block;width:100%;height:40px;border:1px dashed var(--ink2);margin-bottom:6px}
+#addRow:hover{border-style:solid;border-color:var(--ink)}
+#parts h3{margin:12px 0 4px;color:var(--ink2);font-size:12px}
+#parts li{display:flex;align-items:center;gap:5px;border-top:1px solid var(--line)}
+#parts .pr{flex:1;display:grid;grid-template-columns:34px 1fr auto;grid-template-areas:"im pc pw" "im pn pn";align-items:center;column-gap:8px;padding:5px 0;text-align:left}
+#parts .pr img{grid-area:im;width:34px;height:34px;object-fit:contain}#parts .pc{grid-area:pc}#parts .pw{grid-area:pw}#parts .pn{grid-area:pn;font-size:12.5px}
+#parts .pn{font-weight:400;color:var(--ink2);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#parts .pw{color:var(--ink2);font-variant-numeric:tabular-nums}
+#parts li.on .pc{font-weight:600}
+#parts li.on .pr{box-shadow:inset 2px 0 var(--signal);padding-left:6px}
+#parts li.dirty .pr img{filter:grayscale(1) opacity(.35)}
+.tg{flex:none;font-size:12px;padding:3px 6px;border:1px solid var(--line);color:var(--ink2);white-space:nowrap}
+.tg:hover:not(:disabled){border-color:var(--ink);color:var(--ink)}
+.tg[aria-pressed=true]{background:var(--ink);color:var(--paper);border-color:var(--ink)}
+.tg.dty[aria-pressed=true]{background:var(--signal);border-color:var(--signal);color:#fff}
+.rm{flex:none;min-width:22px;height:22px;padding:0 5px;font-size:12px;color:var(--ink2);border:1px solid transparent}
+.rm:hover{color:var(--signal);border-color:var(--signal)}
+.rm.ask{color:#fff;background:var(--signal);border-color:var(--signal)}
+.note{font:400 12.5px/1.55 var(--mono);color:var(--ink2);margin-top:12px}
+.note button{font-weight:500}
+#plate{left:50%;bottom:16px;transform:translateX(-50%);width:min(780px,calc(100% - 700px));background:var(--panel);border:1px solid var(--line);padding:12px 14px;display:grid;grid-template-columns:auto 1fr auto;grid-template-areas:"spin codes act" "spin names names";column-gap:14px;row-gap:8px;align-items:center}
+#bSpin{grid-area:spin;align-self:stretch;width:94px;min-height:78px;background:var(--signal);color:#fff;font:800 32px/1 var(--disp);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:7px}
+#bSpin small{font:500 9px/1 var(--mono);letter-spacing:.12em;opacity:.85}
+#bSpin:hover:not(:disabled){background:var(--ink)}
+#bSpin:disabled{background:var(--ink3);color:#fff}
+#pOut{grid-area:codes;display:flex;align-items:baseline;gap:14px;flex-wrap:wrap}
+#pCodes{font:700 32px/1 var(--disp);letter-spacing:.03em;white-space:nowrap}
+#pCodes i{font-style:normal;font-weight:300;color:var(--ink2);margin:0 .12em}
+#pRead{color:var(--ink2)}
+#pAct{grid-area:act;display:flex;gap:8px}
+#pAct button{height:38px;padding:0 14px;border:1px solid var(--line);white-space:nowrap}
+#pAct button:hover:not(:disabled){border-color:var(--ink)}
+#bWear:not(:disabled){background:var(--ink);color:var(--paper);border-color:var(--ink)}
+#bWear:hover:not(:disabled){background:var(--signal);border-color:var(--signal)}
+#bWear[aria-pressed=true]:not(:disabled){background:none;color:var(--ink)}
+#pNames{grid-area:names;display:grid;gap:5px}
+.nm{display:flex;align-items:center;gap:6px}
+.nm span{flex:1;font-weight:400;color:var(--ink2);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.nm span b{font-weight:600;color:var(--ink);margin-right:8px}
+.nm .tg{font-size:12px;padding:4px 8px}
+#toast{position:absolute;left:50%;bottom:calc(100% + 10px);transform:translateX(-50%);background:var(--ink);color:var(--paper);padding:6px 12px;white-space:nowrap;opacity:0;transition:opacity .3s;pointer-events:none;max-width:92vw;overflow:hidden;text-overflow:ellipsis;z-index:3}
+#toast.on{opacity:1}
+#nav{display:none}
+#scrim{display:none}
+@media (max-width:1279px){
+  #cal,#side{display:none;left:0;right:0;top:auto;overflow:auto;bottom:calc(46px + env(safe-area-inset-bottom,0px));width:auto;max-height:72%;padding:16px 18px 20px;border-top:1px solid var(--ink);background:var(--paper);z-index:64}
+  body[data-sheet=log] #cal,body[data-sheet=map] #side,body[data-sheet=parts] #side{display:block}
+  body[data-sheet] #scrim{display:block;position:absolute;inset:0;z-index:62;background:rgba(16,17,19,.28)}
+  #cal .dayrow .num{font-size:96px}
+  #plate{width:auto;left:10px;right:10px;transform:none;bottom:calc(56px + env(safe-area-inset-bottom,0px));padding:10px;column-gap:10px;z-index:55}
+  #nav{display:flex;position:absolute;left:0;right:0;bottom:0;z-index:66;height:calc(46px + env(safe-area-inset-bottom,0px));padding-bottom:env(safe-area-inset-bottom,0px);background:var(--paper);border-top:1px solid var(--line)}
+  #nav button{flex:1;border-right:1px solid var(--line)}
+  #nav button:last-child{border:0}
+  #nav button[aria-pressed=true]{background:var(--ink);color:var(--paper)}
+  #mini{display:flex;align-items:baseline;gap:8px;position:absolute;left:14px;top:10px;z-index:45;pointer-events:none}
+  #mini b{font:800 54px/.8 var(--disp)}
+  #mini span{color:var(--ink2);font-size:12px}
+  #hint{display:none}
+  #side .tabs{display:none}
+}
+@media (max-width:600px){
+  #plate{grid-template-columns:1fr auto;grid-template-areas:"codes codes" "names names" "spin act";row-gap:7px}
+  #bSpin{width:auto;min-height:0;height:42px;flex-direction:row;font-size:26px;gap:10px}
+  #bSpin small{display:none}
+  #pAct button{height:42px;padding:0 12px}
+  #pCodes{font-size:26px}
+  #pRead{font-size:12px}
+}
+#fit{position:absolute;inset:0;z-index:80;background:var(--paper);overflow:hidden}
+#fitC{position:absolute;inset:0;width:100%;height:100%;display:block;touch-action:none;cursor:grab}
+#fitC.drag{cursor:grabbing}
+#fitFlat{position:absolute;inset:90px 0 80px;display:flex;flex-direction:column;align-items:center;justify-content:center}
+#fitFlat img{display:block;filter:drop-shadow(0 16px 18px rgba(16,17,19,.17))}
+.fhead{position:absolute;left:24px;top:20px;right:24px;pointer-events:none}
+#fKick{color:var(--ink2)}
+#fKick b{color:var(--signal);font-weight:600}
+#fCodes{font:800 64px/.9 var(--disp);letter-spacing:.03em;margin-top:8px}
+#fCodes i{font-style:normal;font-weight:300;color:var(--ink2);margin:0 .12em}
+#fRead{color:var(--ink2);margin-top:8px}
+#fNames{font-weight:400;color:var(--ink2);margin-top:4px}
+.fhint{position:absolute;right:24px;top:22px;color:var(--ink2);pointer-events:none;text-align:right}
+.fbar{position:absolute;left:12px;right:12px;bottom:20px;display:flex;gap:8px;flex-wrap:wrap;justify-content:center}
+.fbar button{height:40px;padding:0 16px;border:1px solid var(--line);background:var(--panel);white-space:nowrap}
+.fbar button:hover:not(:disabled){border-color:var(--ink)}
+.fbar .pri{background:var(--ink);color:var(--paper);border-color:var(--ink)}
+.fbar .pri:hover{background:var(--signal);border-color:var(--signal)}
+@media (max-width:600px){#fCodes{font-size:40px}.fhint{top:auto;bottom:74px;right:0;left:0;text-align:center}.fbar{bottom:calc(14px + env(safe-area-inset-bottom,0px))}.fbar button{padding:0 11px}}
+/* ส่วนที่เพิ่มจากต้นฉบับ */
+.tools a{display:flex;align-items:center;height:30px;padding:0 12px;border:1px solid var(--line);color:inherit;text-decoration:none;white-space:nowrap}.tools a:hover{border-color:var(--ink)}
+.tools #add{color:var(--paper)}
+#load{position:absolute;inset:0;display:grid;place-items:center;color:var(--ink2);z-index:46}
+#pWhy{color:var(--ink)!important;font-weight:500!important}#pWhy.no{color:var(--ink2)!important;font-weight:400!important}
+#pNames #pWhy{white-space:normal;line-height:1.35}
+@media (hover:none){#bSpin:hover:not(:disabled){background:var(--signal)}}
+#mode[aria-pressed=true]{background:var(--signal);border-color:var(--signal);color:#fff}
+#map .c.fit::before{content:"";position:absolute;left:0;right:0;bottom:0;height:3px;background:var(--signal);z-index:1}
+.legend .k4{height:2px;background:var(--signal);vertical-align:4px;width:12px}
+#aibox{border:1px solid var(--ink);padding:10px 12px;margin-bottom:10px}#aibox p{font:400 12.5px/1.5 var(--mono);color:var(--ink2);margin:4px 0 8px}#aiN{font-weight:600}
+.sw{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:4px}
+#parts .li{border-top:1px solid var(--line);padding:6px 0}#parts .li .pr{display:grid;grid-template-columns:38px 1fr;grid-template-areas:none;gap:0 10px;width:100%;padding:0}#parts .li .pr img{grid-area:auto;width:38px;height:44px}
+#parts .li b{display:block;font-weight:500;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}#parts .li small{color:var(--ink2);font-size:12px}#parts .li.on .pr{box-shadow:inset 2px 0 var(--signal);padding-left:6px}#parts .li.on b{font-weight:600}#parts .li.off .pr{opacity:.4}#parts .li.dirty img{filter:grayscale(1) opacity(.35)}
+.acts{display:flex;gap:6px;margin:4px 0 0 48px}
+#fNames{font:600 24px/1.25 var(--disp);color:var(--ink);margin-top:8px}.fhead{padding-right:150px}
+@media (max-width:820px){.tools #add{display:none}.tools #snd{display:block}}
+@media (max-width:600px){.fhead{padding-right:0}#fNames{font-size:20px}.nm .tg{min-height:34px}#laundry{display:none}#pOut{gap:4px 12px}}
+</style></head><body>
+<header class="hdr"><div class="bar">
+  <div class="mark"><b>mYBase</b><span>วงล้อจับคู่ชุด</span></div>
+  <div class="formula" id="formula">&nbsp;</div>
+  <div class="tools"><a href="/">‹ คลังของ</a><a id="add" href="/">+ เพิ่มเสื้อผ้า</a><button id="laundry" type="button">ซักเสร็จแล้ว (0)</button><button id="snd" type="button">เปิดเสียง</button></div>
+</div></header>
+<main id="app">
+<section id="stage" aria-label="วงล้อเสื้อและกางเกง"><svg id="gears" aria-hidden="true"><g id="gT"></g><g id="gB"></g></svg><div id="rail"></div><i class="pt" id="ptL"></i><i class="pt" id="ptR"></i>
+  <div id="hint" hidden>กดหมุน หรือลากล้อทีละวง</div><div id="mini" aria-hidden="true"><b id="mNum">0</b><span id="mLbl"></span></div><div id="load">กำลังเปิดตู้…</div></section>
+<aside id="cal" class="panel" aria-label="บันทึก">
+  <div id="cDate">&nbsp;</div>
+  <div class="dayrow"><span class="num" id="cNum">0</span><span class="of" id="cOf">/0</span></div><div id="cLbl"></div>
+  <div id="cRel" aria-live="polite">&nbsp;</div>
+  <h2>วันนี้</h2><div id="cToday"></div>
+  <h2>เจ็ดวันล่าสุด</h2><ol id="week"></ol>
+  <h2>หมุนแล้วได้อะไร</h2>
+  <p class="why"><b>จับคู่ให้</b> หยุดที่คู่ที่สีเข้ากันตามสีที่บันทึกในตู้ ข้ามชิ้นรอซักและคู่ที่ใส่ใน 3 วันที่ผ่านมา <b>สุ่มอิสระ</b> หยิบชิ้นสะอาดแบบไม่ดูสี <b>ล็อก</b> ไว้เพื่อเก็บชิ้นนั้นแล้วหมุนอีกล้อ</p>
+</aside>
+<aside id="side" class="panel" aria-label="แผนที่คู่สีและตู้เสื้อผ้า">
+  <div class="tabs" role="tablist"><button role="tab" id="tMap" type="button" aria-selected="true" aria-controls="pMap">แผนที่คู่สี</button><button role="tab" id="tParts" type="button" aria-selected="false" aria-controls="pParts">ตู้เสื้อผ้า</button></div>
+  <div id="pMap" role="tabpanel" aria-labelledby="tMap"><div id="mStat"></div><div id="mapWrap"><div id="map" aria-label="ทุกคู่: แถวคือเสื้อ คอลัมน์คือกางเกง"></div></div>
+    <p class="legend">แถวคือเสื้อ คอลัมน์คือกางเกง เลขตรงกับในตู้เสื้อผ้า แตะช่องเพื่อเรียกคู่นั้นขึ้นวงล้อ<br><i class="k4"></i>เข้ากัน &nbsp; <i class="k1"></i>เคยใส่ &nbsp; <i class="k2"></i>วันนี้ &nbsp; <i class="k3"></i>บนวงล้อ</p></div>
+  <div id="pParts" role="tabpanel" aria-labelledby="tParts" hidden>
+    <div id="aibox" hidden><div id="aiN"></div><p>Gemini ทำรูปเสื้อผ้าเดี่ยว ๆ จากรูปในตู้ ให้เสื้อกับกางเกงต่อกันพอดีและหมุนดูแบบ 3D ได้ รูปเดิมไม่ถูกแก้ ทำได้วันละ 30 รูป</p><button class="tg" id="aiGo" type="button">ตัดรูปทั้งหมด</button><button class="tg" id="aiStop" type="button" hidden>หยุด</button></div>
+    <div class="sw"><button class="tg" id="jk" type="button">รวมแจ็กเก็ต</button><button class="tg" id="laundry2" type="button">ซักเสร็จแล้ว</button></div><div id="parts"></div></div>
+</aside>
+<footer id="plate" class="panel" aria-label="ชุดบนวงล้อ">
+  <button id="bSpin" type="button">หมุน<small>Space bar</small></button>
+  <div id="pOut" aria-live="polite"><div id="pCodes">&nbsp;</div><div id="pRead">&nbsp;</div></div>
+  <div id="pAct"><button id="b3d" type="button">3D</button><button id="bWear" type="button" aria-pressed="false">ใส่วันนี้</button></div>
+  <div id="pNames">
+    <div class="nm"><span id="pWhy">&nbsp;</span><button class="tg" id="mode" type="button">จับคู่ให้</button></div>
+    <div class="nm"><span id="pTop">&nbsp;</span><button class="tg" id="hTop" type="button">ล็อก</button><button class="tg dty" id="wTop" type="button">รอซัก</button></div>
+    <div class="nm"><span id="pBot">&nbsp;</span><button class="tg" id="hBot" type="button">ล็อก</button><button class="tg dty" id="wBot" type="button">รอซัก</button></div>
+  </div><div id="toast" role="status"></div>
+</footer>
+<div id="scrim"></div>
+<nav id="nav" aria-label="แผง"><button type="button" data-sheet="log" aria-pressed="false">บันทึก</button><button type="button" data-sheet="map" aria-pressed="false">แผนที่คู่สี</button><button type="button" data-sheet="parts" aria-pressed="false">ตู้เสื้อผ้า</button></nav>
+<section id="fit" hidden aria-label="ดูชุด"><canvas id="fitC"></canvas><div id="fitFlat" hidden></div><div class="fhead"><div id="fKick"></div><div id="fNames"></div><div id="fRead"></div></div><div class="fhint" id="fHint"></div>
+  <div class="fbar"><button id="fDirty" type="button">ส่งซักทั้งคู่</button><button id="fUndo" type="button">เอาออกจากวันนี้</button><button id="fWear" type="button" class="pri">ใส่วันนี้</button><button id="fDone" type="button" class="pri">เสร็จ</button></div></section>
+</main>
+<script type="module">
+const $ = id => document.getElementById(id), mod = (a, n) => ((a % n) + n) % n;
+const el = (tag, cls, txt) => { const e = document.createElement(tag); if (cls) e.className = cls; if (txt != null) e.textContent = txt; return e; };
+const setText = (e, t) => { if (e.textContent !== t) e.textContent = t; };
+const pad = v => String(v).padStart(2, "0"), ymd = d => d.getFullYear() + "-" + pad(d.getMonth() + 1) + "-" + pad(d.getDate());
+const thd = (d, o) => d.toLocaleDateString("th-TH", o), baht = n => "฿" + Math.round(n || 0).toLocaleString("th-TH");
+const ls = { get: k => { try { return localStorage.getItem(k); } catch (e) { return null; } }, set: (k, v) => { try { localStorage.setItem(k, v); } catch (e) { } } };
+
+/* ข้อมูลทั้งหมดมาจาก mYBase: /api/all (เสื้อผ้าและชุดที่บันทึก) กับ /api/spin (รอซัก, ไม่ใช้, รูปที่ตัดแล้ว) */
+const TOP = ["top", "shirt"], JACKET = "outer", BOT = ["bottom", "jeans"]; // หมวดไหนอยู่ล้อไหน แก้ตรงนี้
+const S = { items: [], outfits: [], dirty: [], off: [], img: {}, sound: ls.get("spin-sound") !== "0", jackets: ls.get("spin-jackets") === "1", match: {}, auto: ls.get("spin-auto") !== "0" };
+async function api(path, method, body) {
+  const r = await fetch("/api/" + path, { method: method || "GET", headers: { "content-type": "application/json" }, body: body ? JSON.stringify(body) : undefined }), d = await r.json().catch(() => ({}));
+  if (!r.ok) throw new Error(d.error || "http"); return d;
+}
+const kindOf = i => TOP.includes(i.cat) || (S.jackets && i.cat === JACKET) ? "top" : BOT.includes(i.cat) ? "bot" : "";
+const usable = i => (i.group || "clothes") === "clothes" && !i.sample && i.photo && kindOf(i);
+let saving = Promise.resolve();
+const saveFlags = () => { const b = { dirty: S.dirty, off: S.off }; saving = saving.then(() => api("spin", "PUT", b)).catch(() => toast("บันทึกไม่สำเร็จ ตรวจอินเทอร์เน็ต")); };
+
+/* สี: ใช้บอกคู่สีบนแผนที่และคำบรรยายชุด */
+const lin = c => (c /= 255) <= .04045 ? c / 12.92 : Math.pow((c + .055) / 1.055, 2.4), fl = t => t > .008856 ? Math.cbrt(t) : 7.787 * t + 16 / 116;
+function lab(r, g, b) { r = lin(r); g = lin(g); b = lin(b); const x = fl((.4124 * r + .3576 * g + .1805 * b) / .95047), y = fl(.2126 * r + .7152 * g + .0722 * b), z = fl((.0193 * r + .1192 * g + .9505 * b) / 1.08883); return [116 * y - 16, 500 * (x - y), 200 * (y - z)]; }
+const median = a => a.length ? a.sort((x, y) => x - y)[a.length >> 1] : 0;
+function toneOf(d, w, x0, y0, x1, y1) {
+  const c = [[], [], []]; for (let y = y0; y < y1; y += 2) for (let x = x0; x < x1; x += 2) { const i = (y * w + x) * 4; if (d[i + 3] > 200) for (let k = 0; k < 3; k++) c[k].push(d[i + k]); }
+  const m = c.map(median), l = lab(...m); return { tone: "#" + m.map(v => v.toString(16).padStart(2, "0")).join(""), L: Math.round(l[0]), C: Math.round(Math.hypot(l[1], l[2])) };
+}
+const canvas = (w, h) => { const c = document.createElement("canvas"); c.width = w; c.height = h; return c; }, c2 = c => c.getContext("2d", { willReadFrequently: true });
+const loadImg = src => new Promise((res, rej) => { const i = new Image(); i.onload = () => res(i); i.onerror = () => rej(new Error("image")); i.src = src; });
+
+/* ลบฉากเขียวหรือชมพูที่ Gemini ทำให้ ลบสีที่สะท้อนติดขอบ แล้วครอปพอดีตัว */
+function keyOut(img, key) {
+  const s = Math.min(1, 760 / Math.max(img.naturalWidth, img.naturalHeight)), W = Math.round(img.naturalWidth * s), H = Math.round(img.naturalHeight * s), c = canvas(W, H), x = c2(c); x.imageSmoothingQuality = "high"; x.drawImage(img, 0, 0, W, H);
+  const id = x.getImageData(0, 0, W, H), d = id.data, row = new Int32Array(H), col = new Int32Array(W); let kept = 0;
+  for (let i = 0, p = 0; i < d.length; i += 4, p++) {
+    const r = d[i], g = d[i + 1], b = d[i + 2], k = key === "green" ? g - Math.max(r, b) : Math.min(r, b) - g, a = 1 - Math.min(1, Math.max(0, (k - 24) / 46));
+    if (k > 0) { if (key === "green") d[i + 1] = g - k; else { d[i] = r - k; d[i + 2] = b - k; } }
+    d[i + 3] = Math.round(255 * a); if (a > .5) { kept++; row[p / W | 0]++; col[p % W]++; }
+  }
+  const lim = (a, n) => { let i = 0, j = a.length - 1; while (i < j && a[i] < n) i++; while (j > i && a[j] < n) j--; return [Math.max(0, i - 2), Math.min(a.length - 1, j + 2)]; };
+  const [y0, y1] = lim(row, W * .012), [x0, x1] = lim(col, H * .012), f = kept / (W * H);
+  if (f < .05 || f > .92 || x1 - x0 < 40 || y1 - y0 < 40) throw new Error("cut");
+  x.putImageData(id, 0, 0); const o = canvas(x1 - x0 + 1, y1 - y0 + 1); c2(o).drawImage(c, -x0, -y0); return o;
+}
+/* หาแนวลำตัวหรือขอบเอว เพื่อให้เสื้อกับกางเกงต่อกันพอดี */
+function measure(c, kind) {
+  const w = c.width, h = c.height, d = c2(c).getImageData(0, 0, w, h).data, on = (x, y) => d[(y * w + x) * 4 + 3] > 128, ws = [], cs = [], b = kind === "top" ? [.8, .93] : [.02, .09];
+  for (let y = Math.floor(h * b[0]); y <= Math.min(h - 1, Math.ceil(h * b[1])); y++) { let bs = 0, bl = 0, s = -1; for (let x = 0; x <= w; x++) { const f = x < w && on(x, y); if (f && s < 0) s = x; if (!f && s >= 0) { if (x - s > bl) { bl = x - s; bs = s; } s = -1; } } if (bl > 3) { ws.push(bl / w); cs.push((bs + bl / 2) / w); } }
+  const o = { w, h, bw: .7, ww: .7, ax: .5, dy: 0, ...toneOf(d, w, 0, 0, w, h) };
+  if (ws.length) { o.ax = Math.max(.2, Math.min(.8, median(cs))); const v = median(ws); if (kind === "top") { o.bw = Math.max(.38, Math.min(.95, v)); const X = Math.round(o.ax * (w - 1)); let y = h - 1; while (y > 0 && !on(X, y)) y--; o.dy = Math.max(0, Math.min(.15, 1 - (y + 1) / h)); } else o.ww = Math.max(.3, Math.min(.98, v)); }
+  return o;
+}
+const dataURL = c => { const u = c.toDataURL("image/webp", .88); return u.startsWith("data:image/webp") ? u : c.toDataURL("image/png"); };
+
+let TOPS = [], BOTS = []; const BY = new Map(), tones = new Map();
+const wheel = kind => ({ kind, pos: 0, vel: 0, tgt: 0, n: 0, last: 0, drag: false, spin: null, hold: false, els: [], items: [], ph: null }), Wt = wheel("top"), Wb = wheel("bot");
+const curIdx = w => w.n ? mod(w.tgt, w.n) : -1, curItem = w => w.n ? w.items[mod(w.tgt, w.n)] : null, near = (d, n) => { d = mod(d, n); return d > n / 2 ? d - n : d; }, nv = w => Math.max(w.n, 7), isDirty = it => !!it && S.dirty.includes(it.id);
+let spinning = false; const stage = $("stage"), rail = $("rail"), gT = $("gT"), gB = $("gB");
+function piece(i) {
+  const k = kindOf(i), im = S.img[i.id], cut = im && im.src === i.photo ? im : null, base = { id: i.id, k, n: i.name || "ไม่มีชื่อ", m: i.brand || "", price: i.price || 0, cat: i.cat, denim: i.cat === "jeans" || /ยีนส์|denim/i.test(i.name || "") };
+  return cut ? { ...base, ...cut.m, src: cut.p, cut: true } : { ...base, w: 400, h: k === "top" ? 440 : 540, bw: .74, ww: .7, ax: .5, dy: 0, tone: "#9aa7ba", L: 60, C: 5, ...(tones.get(i.photo) || {}), src: i.photo, photo: true };
+}
+function mkG(it, i, kind) { const e = el("div", "g " + kind + (it.photo ? " photo" : "")), im = new Image(); e.dataset.k = kind; e.dataset.i = i; im.alt = ""; im.draggable = false; im.decoding = "async"; im.src = it.src; e.append(im, el("span", "tag", it.c), el("span", "stamp", "รอซัก")); return e; }
+function mkPh(kind) { const e = el("div", "g free " + kind); e.dataset.k = kind; e.dataset.i = -1; e.innerHTML = '<svg viewBox="0 0 200 120" aria-hidden="true"><path d="M100 34v-8a11 11 0 1 0-11-11"/><path d="M100 34 18 74a6 6 0 0 0 3 11h158a6 6 0 0 0 3-11Z"/></svg>'; e.append(el("span", "tag", "ยังไม่มี" + (kind === "top" ? "เสื้อ" : "กางเกง") + "ในวงล้อ")); return e; }
+function rebuild() {
+  const keep = [curItem(Wt), curItem(Wb)].map(x => x && x.id), all = S.items.filter(usable).sort((a, b) => (a.created || 0) - (b.created || 0)).map(piece);
+  BY.clear(); let nt = 0, nb = 0; for (const p of all) { p.no = p.k === "top" ? ++nt : ++nb; p.c = (p.k === "top" ? "เสื้อ " : "กางเกง ") + p.no; BY.set(p.id, p); }
+  TOPS = all.filter(x => x.k === "top" && !S.off.includes(x.id)); BOTS = all.filter(x => x.k === "bot" && !S.off.includes(x.id)); rail.textContent = "";
+  [Wt, Wb].forEach((w, j) => {
+    w.items = j ? BOTS : TOPS; w.n = w.items.length; w.els = w.items.map((it, i) => mkG(it, i, w.kind)); w.ph = w.n ? null : mkPh(w.kind); rail.append(...w.els); if (w.ph) rail.append(w.ph);
+    const i = Math.max(0, w.items.findIndex(x => x.id === keep[j])); w.tgt = w.pos = w.last = i; w.vel = 0; w.spin = null; w.drag = false; if (w.n < 2) w.hold = false;
+  });
+  spinning = false; buildMap(); buildList(); layout(); renderAll();
+}
+
+const G = { W: 0, H: 0, cx: 0, cy: 0, p: 300, R1: 0, R2: 0, sep: 0, sepT: 0 };
+const OV = .035; let TOPMAX = .94, BOTMAX = 1.06;
+function gearPath(R, N, phase) {
+  const m = 2 * R / N, Ra = R + m * .9, Rr = R - m * 1.1, dl = 2 * Math.PI / N; let d = "";
+  for (let k = 0; k < N; k++) { const a = phase + k * dl; for (const [r, o] of [[Rr, -.27], [Ra, -.13], [Ra, .13], [Rr, .27]]) { const an = a + o * dl; d += (d ? "L" : "M") + (r * Math.cos(an)).toFixed(1) + " " + (r * Math.sin(an)).toFixed(1); } }
+  return d + "Z";
+}
+function spokes(R, N, r0, r1, phase) { let s = ""; for (let k = 0; k < N; k++) { const a = phase + (k + .5) * 2 * Math.PI / N, c = Math.cos(a), q = Math.sin(a); s += '<line x1="' + (r0 * c).toFixed(1) + '" y1="' + (r0 * q).toFixed(1) + '" x2="' + (r1 * c).toFixed(1) + '" y2="' + (r1 * q).toFixed(1) + '"/>'; } return s; }
+function layout() {
+  const r = stage.getBoundingClientRect(); G.W = r.width; G.H = r.height; if (!G.W) return;
+  TOPMAX = Math.max(.5, ...TOPS.map(t => .5 / t.bw * t.h / t.w)); BOTMAX = Math.max(.5, ...BOTS.map(b => .4 / b.ww * b.h / b.w)); // ย่อให้ชิ้นที่ยาวที่สุดเห็นครบตัว
+  const wide = innerWidth >= 1280, y0 = wide ? 18 : 64, y1 = Math.max(y0 + 200, $("plate").getBoundingClientRect().top - r.top - 10), pW = wide ? Math.min(460, Math.max(250, G.W * .27)) : Math.min(330, G.W * .6);
+  G.p = Math.min(pW, (y1 - y0) / (TOPMAX + BOTMAX - 2 * OV));
+  const used = (TOPMAX + BOTMAX - 2 * OV) * G.p;
+  G.cx = G.W / 2; G.cy = y0 + (y1 - y0 - used) / 2 + (TOPMAX - OV) * G.p;
+  const n1 = nv(Wt), n2 = nv(Wb); G.R1 = n1 * G.p / (2 * Math.PI); G.R2 = n2 * G.p / (2 * Math.PI);
+  const size = (e, w, h, ox, oy) => { e._w = w; e._h = h; e.style.width = w + "px"; e.style.height = h + "px"; e.style.transformOrigin = ox + "px " + oy + "px"; };
+  TOPS.forEach((it, i) => { const w = .5 * G.p / it.bw, h = w * it.h / it.w; size(Wt.els[i], w, h, it.ax * w, h); });
+  BOTS.forEach((it, i) => { const w = .4 * G.p / it.ww, h = w * it.h / it.w; size(Wb.els[i], w, h, it.ax * w, 0); });
+  if (Wt.ph) size(Wt.ph, .46 * G.p, .276 * G.p, .23 * G.p, .276 * G.p); if (Wb.ph) size(Wb.ph, .46 * G.p, .276 * G.p, .23 * G.p, 0);
+  const m1 = 2 * G.R1 / (n1 * 5), m2 = 2 * G.R2 / (n2 * 5);
+  gT.innerHTML = '<path class="body" d="' + gearPath(G.R1, n1 * 5, Math.PI / 2) + '"/><circle class="pitch" r="' + G.R1.toFixed(1) + '"/><circle r="' + (G.R1 - m1 * 2.6).toFixed(1) + '"/>' + spokes(G.R1, n1, G.R1 - m1 * 2.6, G.R1 - m1 * 2.6 - G.p * 1.25, Math.PI / 2);
+  gB.innerHTML = '<path class="body" d="' + gearPath(G.R2, n2 * 5, -Math.PI / 2 + Math.PI / (n2 * 5)) + '"/><circle class="pitch" r="' + G.R2.toFixed(1) + '"/><circle r="' + (G.R2 - m2 * 2.6).toFixed(1) + '"/><circle r="' + (G.p * .2).toFixed(1) + '"/><circle r="' + (G.p * .05).toFixed(1) + '"/>' + spokes(G.R2, n2, G.R2 - m2 * 2.6, G.p * .2, -Math.PI / 2);
+  const pl = $("ptL"), pr = $("ptR"); pl.style.left = (G.cx - .44 * G.p) + "px"; pr.style.left = (G.cx + .44 * G.p) + "px"; pl.style.top = pr.style.top = G.cy + "px";
+  draw();
+}
+function place(w, R, up) {
+  const N = nv(w);
+  if (w.ph) { const e = w.ph; e.style.visibility = "visible"; e.style.opacity = 1; e.style.transform = "translate(" + (G.cx - e._w / 2).toFixed(1) + "px," + (up ? G.cy - .2 * G.p - e._h : G.cy + .2 * G.p).toFixed(1) + "px)"; return; }
+  for (let i = 0; i < w.n; i++) {
+    const e = w.els[i]; let d = i - w.pos; d -= w.n * Math.round(d / w.n); const ad = Math.abs(d);
+    if (ad > 2.25) { if (e._v !== 0) { e.style.visibility = "hidden"; e._v = 0; } continue; }
+    if (e._v !== 1) { e.style.visibility = "visible"; e._v = 1; }
+    const th = d * 2 * Math.PI / N, it = w.items[i];
+    const x = G.cx + R * Math.sin(th), lift = R * (1 - Math.cos(th));
+    const s = 1 - .24 * Math.min(ad, 1) - .08 * Math.min(Math.max(ad - 1, 0), 1);
+    let o = ad < 1 ? 1 - .5 * ad : Math.max(0, .5 * (1.9 - ad) / .9);
+    if (w.n < 5) o *= Math.max(0, Math.min(1, (w.n / 2 - ad) / .4));
+    const tx = x - it.ax * e._w, ty = up ? G.cy - G.sep - lift + OV * G.p - e._h * (1 - (it.dy || 0)) : G.cy + G.sep + lift - OV * G.p;
+    e.style.transform = "translate(" + tx.toFixed(2) + "px," + ty.toFixed(2) + "px) rotate(" + ((up ? -.5 : .4) * th).toFixed(4) + "rad) scale(" + s.toFixed(4) + ")";
+    e.style.opacity = o.toFixed(3); e.style.zIndex = (up ? 30 : 20) - Math.round(ad * 4);
+    e.style.setProperty("--f", Math.min(1, ad * 3).toFixed(2));
+  }
+}
+function draw() {
+  place(Wt, G.R1, true); place(Wb, G.R2, false);
+  gT.setAttribute("transform", "translate(" + G.cx.toFixed(1) + " " + (G.cy - G.sep - G.R1).toFixed(1) + ") rotate(" + (Wt.pos * 360 / nv(Wt)).toFixed(3) + ")");
+  gB.setAttribute("transform", "translate(" + G.cx.toFixed(1) + " " + (G.cy + G.sep + G.R2).toFixed(1) + ") rotate(" + (-Wb.pos * 360 / nv(Wb)).toFixed(3) + ")");
+}
+
+/* การเคลื่อนไหวและเสียงคลิก */
+const still = matchMedia("(prefers-reduced-motion:reduce)").matches;
+let running = false, lastTs = 0, AC = null, lastTick = 0, handled = false;
+function unlock() { handled = true; $("hint").classList.add("off"); if (AC || !S.sound) return; try { AC = new (window.AudioContext || window.webkitAudioContext)(); if (AC.state === "suspended") AC.resume(); } catch (e) { AC = null; } }
+function tick(w, land) {
+  if (!AC || !S.sound || AC.state !== "running") return; const t = AC.currentTime, hi = w === Wt;
+  if (!land) { if (t - lastTick < .026) return; lastTick = t; }
+  const o = AC.createOscillator(), f = AC.createBiquadFilter(), g = AC.createGain(), len = land ? .16 : .05;
+  o.type = "square"; o.frequency.setValueAtTime(land ? (hi ? 520 : 390) : (hi ? 1900 : 1250), t); o.frequency.exponentialRampToValueAtTime(land ? (hi ? 180 : 130) : (hi ? 700 : 460), t + len * .6);
+  f.type = "bandpass"; f.frequency.value = land ? 600 : (hi ? 2400 : 1500); f.Q.value = land ? 1.2 : 3;
+  g.gain.setValueAtTime(land ? .11 : .05, t); g.gain.exponentialRampToValueAtTime(.0001, t + len);
+  o.connect(f); f.connect(g); g.connect(AC.destination); o.start(t); o.stop(t + len + .01);
+}
+function frame(ts) {
+  const dt = Math.min(.034, (ts - lastTs) / 1000 || .016); lastTs = ts; let live = false, landed = false;
+  for (const w of [Wt, Wb]) {
+    if (w.drag) live = true;
+    else if (w.spin) {
+      const u = Math.min(1, (ts - w.spin.t0) / w.spin.dur), e = 1 - Math.pow(1 - u, 4);
+      w.pos = w.spin.from + (w.spin.to - w.spin.from) * e; w.vel = 0;
+      if (u >= 1) { w.pos = w.tgt; w.spin = null; tick(w, true); landed = true; } live = true;
+    }
+    else if (still) { w.pos = w.tgt; w.vel = 0; }
+    else { const a = 150 * (w.tgt - w.pos) - 20 * w.vel; w.vel += a * dt; w.pos += w.vel * dt; if (Math.abs(w.tgt - w.pos) < .0006 && Math.abs(w.vel) < .004) { w.pos = w.tgt; w.vel = 0; } else live = true; }
+    const r = Math.round(w.pos); if (r !== w.last) { w.last = r; tick(w); if (spinning) liveCodes(); }
+  }
+  const ds = G.sepT - G.sep; if (Math.abs(ds) > .05) { G.sep += ds * Math.min(1, dt * 14); live = true; } else G.sep = G.sepT;
+  draw();
+  if (spinning && !Wt.spin && !Wb.spin) { spinning = false; G.sepT = 0; renderAll(); live = true; } else if (landed) liveCodes();
+  if (live) requestAnimationFrame(frame); else { running = false; rail.classList.remove("moving"); }
+}
+function kick() { if (!running) { running = true; rail.classList.add("moving"); lastTs = performance.now(); requestAnimationFrame(frame); } }
+function changed() { renderAll(); kick(); }
+function turn(w, d) { if (w.n > 1 && !spinning) { w.tgt += d; changed(); } }
+function gotoTB(t, b) { if (spinning) return; if (t >= 0 && Wt.n) Wt.tgt += near(t - curIdx(Wt), Wt.n); if (b >= 0 && Wb.n) Wb.tgt += near(b - curIdx(Wb), Wb.n); changed(); }
+function gotoIds(t, b) { gotoTB(TOPS.findIndex(x => x.id === t), BOTS.findIndex(x => x.id === b)); }
+
+const keyOf = (t, b) => t.id + "|" + b.id, whyOf = (t, b) => S.match[keyOf(t, b)] || "", pick = a => a[Math.floor(Math.random() * a.length)];
+const daysAgo = n => { const d = new Date(); d.setDate(d.getDate() - n); return ymd(d); };
+/* คู่ที่เข้ากันและหยิบได้ตอนนี้ ไม่นับคู่ที่อยู่บนวงล้อ ชิ้นที่ล็อกไว้ใช้ได้แม้รอซัก เพราะเจ้าของเลือกเอง */
+function matches() {
+  const ct = curIdx(Wt), cb = curIdx(Wb), out = [];
+  TOPS.forEach((t, i) => { if (Wt.hold ? i !== ct : isDirty(t)) return; BOTS.forEach((b, k) => { if (Wb.hold ? k !== cb : isDirty(b)) return; if ((i !== ct || k !== cb) && whyOf(t, b)) out.push([i, k]); }); });
+  return out;
+}
+/* หมุน: จับคู่ให้ = หยุดที่คู่ที่เข้ากัน, สุ่มอิสระ = ล้อที่ไม่ได้ล็อกหยุดที่ชิ้นสะอาดแบบสุ่ม */
+function spin() {
+  unlock(); if (spinning) return; sheet("");
+  if (!Wt.n || !Wb.n) { toast("ต้องมีเสื้อและกางเกงอย่างน้อยอย่างละ 1 ชิ้น"); return; }
+  if (Wt.hold && Wb.hold) { toast("ล็อกไว้ทั้งคู่ ปลดล็อกสักอันก่อนหมุน"); return; }
+  let moved = false, goal = null; const now = performance.now(), notes = [];
+  if (S.auto) {
+    const T = curItem(Wt), B = curItem(Wb), all = matches(), since = daysAgo(3), recent = new Set(S.outfits.filter(o => o.date >= since).map(pairOf).filter(Boolean).map(p => p.join("|"))), fresh = all.filter(([t, b]) => !recent.has(keyOf(TOPS[t], BOTS[b])));
+    if (all.length) { goal = pick(fresh.length ? fresh : all); if (!fresh.length) notes.push("คู่ที่เข้ากันเพิ่งใส่ไปหมดแล้ว หยิบซ้ำให้"); }
+    else if (whyOf(T, B) && (Wt.hold || !isDirty(T)) && (Wb.hold || !isDirty(B))) { toast("เหลือคู่นี้คู่เดียวที่เข้ากัน"); return; }
+    else notes.push("ไม่มีคู่ที่เข้ากันเหลืออยู่ สุ่มอิสระให้แทน");
+  }
+  for (const w of [Wt, Wb]) {
+    if (w.hold) continue; const cur = curIdx(w), name = w === Wt ? "เสื้อ" : "กางเกง"; let to;
+    if (goal) { if (w.n < 2) continue; to = goal[w === Wt ? 0 : 1]; }
+    else {
+      const pool = []; for (let i = 0; i < w.n; i++) if (i !== cur && !isDirty(w.items[i])) pool.push(i);
+      if (!pool.length) {
+        if (!isDirty(w.items[cur]) || w.n < 2) { notes.push(w.n < 2 ? "มี" + name + "ตัวเดียว" : name + "สะอาดเหลือตัวเดียว"); continue; }
+        for (let i = 0; i < w.n; i++) if (i !== cur) pool.push(i); notes.push(name + "รอซักหมดทุกตัว");
+      }
+      to = pick(pool);
+    }
+    let k = mod(to - cur, w.n); const least = w === Wt ? 13 : 17; while (k < least) k += w.n;
+    w.tgt += k; moved = true;
+    if (still) { w.pos = w.tgt; w.last = Math.round(w.pos); } else w.spin = { from: w.pos, to: w.tgt, t0: now, dur: (w === Wt ? 1500 : 2150) + Math.min(700, k * 9) };
+  }
+  if (notes.length) toast(notes.join(" · "));
+  if (!moved) return;
+  if (still) { renderAll(); draw(); return; }
+  spinning = true; G.sepT = Math.max(5, G.p * .022); renderAll(); kick();
+}
+
+/* ลากล้อทีละวง หรือแตะชิ้นข้าง ๆ ให้มาอยู่ตรงกลาง */
+let dg = null;
+stage.addEventListener("pointerdown", e => {
+  if (e.button || spinning) return; const r = stage.getBoundingClientRect();
+  dg = { x0: e.clientX, w: e.clientY - r.top < G.cy ? Wt : Wb, moved: false, p0: 0, lx: e.clientX, lt: performance.now(), v: 0, tgt: e.target };
+  try { stage.setPointerCapture(e.pointerId); } catch (_) { }
+});
+stage.addEventListener("pointermove", e => {
+  if (!dg || dg.w.n < 2) return; let dx = e.clientX - dg.x0;
+  if (!dg.moved) { if (Math.abs(dx) < 6) return; dg.moved = true; dg.p0 = dg.w.pos; dg.x0 = e.clientX; dx = 0; dg.w.drag = true; dg.w.vel = 0; G.sepT = Math.max(6, G.p * .028); stage.classList.add("drag"); unlock(); }
+  const now = performance.now(), k = 1 / (G.p * .9);
+  if (now > dg.lt) dg.v = .7 * dg.v + .3 * (-(e.clientX - dg.lx) * k / ((now - dg.lt) / 1000));
+  dg.lx = e.clientX; dg.lt = now; dg.w.pos = dg.p0 - dx * k; kick();
+});
+function endDrag(e) {
+  if (!dg) return; const d = dg; dg = null; stage.classList.remove("drag");
+  if (d.moved) { const w = d.w; w.drag = false; G.sepT = 0; const fl = performance.now() - d.lt < 90 ? Math.max(-2.5, Math.min(2.5, d.v * .16)) : 0; w.tgt = Math.round(w.pos + fl); w.vel = 0; changed(); }
+  else if (e.type === "pointerup") {
+    unlock(); const g = d.tgt.closest && d.tgt.closest(".g"); if (!g) return;
+    const i = +g.dataset.i, w = g.dataset.k === "top" ? Wt : Wb; if (i < 0) { location.href = "/"; return; }
+    const dl = near(i - curIdx(w), w.n); if (dl) turn(w, dl);
+  }
+}
+stage.addEventListener("pointerup", endDrag); stage.addEventListener("pointercancel", endDrag);
+addEventListener("keydown", e => {
+  if (e.metaKey || e.ctrlKey || e.altKey) return; const k = e.key, tag = e.target && e.target.tagName;
+  if (k === "Escape") { if (!$("fit").hidden) closeFit(); else sheet(""); return; }
+  if (!$("fit").hidden || tag === "INPUT") return;
+  if (k === "ArrowRight" || k === "ArrowLeft") { unlock(); turn(e.shiftKey ? Wb : Wt, k === "ArrowRight" ? 1 : -1); e.preventDefault(); }
+  else if (k === " " && tag !== "BUTTON" && tag !== "A") { e.preventDefault(); spin(); }
+});
+
+/* ชุดแบบ 3D: พองรูปตัดแบน ๆ ให้มีความหนา ด้านหลังใช้รูปเดียวกันแต่เข้มขึ้น ใช้ WebGL2 ล้วน ไม่มีไลบรารี */
+const VS = `#version 300 es
+in vec3 aPos; in vec3 aNor; in vec2 aUv; uniform mat4 uProj, uView; uniform mat3 uRot; out vec2 vUv; out vec3 vN;
+void main(){ vUv=aUv; vN=uRot*aNor; gl_Position=uProj*(uView*vec4(aPos,1.)); }`;
+const FS = `#version 300 es
+precision highp float; in vec2 vUv; in vec3 vN; uniform sampler2D uTex; uniform float uTint; out vec4 o;
+void main(){ vec4 t=texture(uTex,vUv); float a=clamp((t.a-.5)/max(fwidth(t.a),1e-4)+.5,0.,1.); if(a<.004) discard;
+  vec3 n=normalize(vN); float d=dot(n,normalize(vec3(-.42,.5,.76)));
+  float sh=mix(.5,1.1,smoothstep(-.25,1.,d))*mix(.62,1.,smoothstep(0.,.6,abs(n.z))); o=vec4(t.rgb*sh*uTint,a); }`;
+const FVS = `#version 300 es
+in vec2 aP; uniform mat4 uProj, uView; uniform float uY, uR; out vec2 vP;
+void main(){ vP=aP; gl_Position=uProj*(uView*vec4(aP.x*uR*1.6,uY,aP.y*uR*1.6,1.)); }`;
+const FFS = `#version 300 es
+precision highp float; in vec2 vP; uniform vec3 uPaper, uInk; out vec4 o;
+void main(){ float r=length(vP)*1.6, w=fwidth(r)*1.3+.002, s=.26*exp(-r*r*5.5);
+  float k=clamp(s+.2*((1.-smoothstep(0.,w,abs(r-1.)))+(1.-smoothstep(0.,w,abs(r-.86)))),0.,1.); o=vec4(mix(uPaper,uInk,k),1.); }`;
+function program(gl, vs, fs) {
+  const mk = (t, s) => { const h = gl.createShader(t); gl.shaderSource(h, s); gl.compileShader(h); if (!gl.getShaderParameter(h, gl.COMPILE_STATUS)) throw new Error(gl.getShaderInfoLog(h)); return h; };
+  const p = gl.createProgram(); gl.attachShader(p, mk(gl.VERTEX_SHADER, vs)); gl.attachShader(p, mk(gl.FRAGMENT_SHADER, fs)); gl.linkProgram(p);
+  if (!gl.getProgramParameter(p, gl.LINK_STATUS)) throw new Error(gl.getProgramInfoLog(p)); return p;
+}
+const persp = (fov, asp, n, f) => { const t = 1 / Math.tan(fov / 2), m = new Float32Array(16); m[0] = t / asp; m[5] = t; m[10] = (f + n) / (n - f); m[11] = -1; m[14] = 2 * f * n / (n - f); return m; };
+function camera(yaw, pitch, cy, dist) {
+  const c = Math.cos(yaw), s = Math.sin(yaw), cp = Math.cos(pitch), sp = Math.sin(pitch), r = [c, 0, s, sp * s, cp, -sp * c, -cp * s, sp, cp * c];
+  return { m: new Float32Array([r[0], r[3], r[6], 0, r[1], r[4], r[7], 0, r[2], r[5], r[8], 0, -r[1] * cy, -r[4] * cy, -r[7] * cy - dist, 1]), r3: new Float32Array([r[0], r[3], r[6], r[1], r[4], r[7], r[2], r[5], r[8]]) };
+}
+function inflate(img, it, kind) {
+  const NX = kind === "top" ? 116 : 84, NY = Math.max(10, Math.min(190, Math.round(NX * it.h / it.w))), cw = NX + 1, ch = NY + 1, n = cw * ch;
+  const cv = document.createElement("canvas"); cv.width = cw; cv.height = ch; const cx = cv.getContext("2d", { willReadFrequently: true }); cx.imageSmoothingQuality = "high"; cx.drawImage(img, 0, 0, cw, ch);
+  const A = cx.getImageData(0, 0, cw, ch).data, d = new Float32Array(n); for (let i = 0; i < n; i++) d[i] = A[i * 4 + 3] > 120 ? 1e4 : 0;
+  const at = (x, y) => x < 0 || y < 0 || x >= cw || y >= ch ? 0 : d[y * cw + x];
+  // ระยะจากขอบเสื้อผ้าถึงแต่ละจุด (ไปและกลับ)
+  const relax = (x, y, k) => { const i = y * cw + x; if (!d[i]) return; const e = Math.max(.08, (A[i * 4 + 3] - 120) / 135), h = at(x - k, y), v = at(x, y - k); d[i] = Math.min(d[i], h + (h ? 1 : e), v + (v ? 1 : e), at(x - k, y - k) + 1.414, at(x + k, y - k) + 1.414); };
+  for (let y = 0; y < ch; y++) for (let x = 0; x < cw; x++) relax(x, y, 1);
+  for (let y = ch - 1; y >= 0; y--) for (let x = cw - 1; x >= 0; x--) relax(x, y, -1);
+  const Wd = kind === "top" ? .5 / it.bw : .4 / it.ww, Hd = Wd * it.h / it.w, cell = Wd / NX, cellY = Hd / NY, rad = (kind === "top" ? .125 : .092) / cell, R = Math.max(2, Math.round(rad));
+  const tmp = new Float32Array(n), half = new Float32Array(n);
+  for (let y = 0; y < ch; y++) for (let x = 0; x < cw; x++) { let m = 0; for (let k = Math.max(0, x - R); k <= Math.min(cw - 1, x + R); k++) m = Math.max(m, d[y * cw + k]); tmp[y * cw + x] = m; }
+  for (let y = 0; y < ch; y++) for (let x = 0; x < cw; x++) { let m = 0; for (let k = Math.max(0, y - R); k <= Math.min(ch - 1, y + R); k++) m = Math.max(m, tmp[k * cw + x]); half[y * cw + x] = Math.min(m, rad); }
+  let z = new Float32Array(n);
+  for (let i = 0; i < n; i++) if (d[i]) { const h = Math.max(half[i], 1), u = 1 - Math.min(d[i] / h, 1); z[i] = h * cell * Math.sqrt(1 - u * u); }
+  for (let p = 0; p < 2; p++) { const q = new Float32Array(n); for (let y = 0; y < ch; y++) for (let x = 0; x < cw; x++) { let s = 0, c = 0; for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) { const X = x + dx, Y = y + dy; if (X < 0 || Y < 0 || X >= cw || Y >= ch) continue; s += z[Y * cw + X]; c++; } q[y * cw + x] = d[y * cw + x] ? s / c : 0; } z = q; }
+  const y0 = kind === "top" ? Hd * (1 - (it.dy || 0)) - OV : OV, V = new Float32Array(n * 16), zf = new Float32Array(n), zb = new Float32Array(n), X = x => (x / NX - it.ax) * Wd;
+  for (let y = 0; y < ch; y++) for (let x = 0; x < cw; x++) { const i = y * cw + x, b = -.26 * X(x) * X(x); zf[i] = z[i] + b; zb[i] = -z[i] * .82 + b; }
+  for (let y = 0; y < ch; y++) for (let x = 0; x < cw; x++) for (let s = 0; s < 2; s++) {
+    const i = y * cw + x, o = (i + s * n) * 8, Z = s ? zb : zf, g = s ? -1 : 1, xl = Math.max(0, x - 1), xr = Math.min(NX, x + 1), yu = Math.max(0, y - 1), yd = Math.min(NY, y + 1);
+    const tx = (xr - xl) * cell, tz = Z[y * cw + xr] - Z[y * cw + xl], ty = -(yd - yu) * cellY, uz = Z[yd * cw + x] - Z[yu * cw + x], nx = ty * tz, ny = uz * tx, nz = -ty * tx, l = Math.hypot(nx, ny, nz) || 1;
+    V.set([X(x), y0 - y * cellY, Z[i], g * nx / l, g * ny / l, g * nz / l, x / NX, y / NY], o);
+  }
+  const on = new Uint8Array(n); for (let y = 0; y < ch; y++) for (let x = 0; x < cw; x++) for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) if (at(x + dx, y + dy)) on[y * cw + x] = 1;
+  const F = [], B = [];
+  for (let y = 0; y < NY; y++) for (let x = 0; x < NX; x++) { const a = y * cw + x, b = a + 1, c = a + cw, e = c + 1; if (!(on[a] || on[b] || on[c] || on[e])) continue; F.push(a, c, b, b, c, e); B.push(a + n, b + n, c + n, b + n, e + n, c + n); }
+  return { V, I: new Uint32Array(F.concat(B)), Wd, top: y0, bottom: y0 - Hd };
+}
+function createFit(canvas) {
+  const gl = canvas.getContext("webgl2", { antialias: true, alpha: false }); if (!gl) return null;
+  const paper = [241 / 255, 242 / 255, 238 / 255], ink = [16 / 255, 17 / 255, 19 / 255], P = program(gl, VS, FS), F = program(gl, FVS, FFS), u = (p, n) => gl.getUniformLocation(p, n), cache = new Map();
+  const fv = gl.createVertexArray(); gl.bindVertexArray(fv); gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer()); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 1, -1, -1, 1, 1, 1]), gl.STATIC_DRAW);
+  const fl = gl.getAttribLocation(F, "aP"); gl.enableVertexAttribArray(fl); gl.vertexAttribPointer(fl, 2, gl.FLOAT, false, 0, 0); gl.bindVertexArray(null);
+  function mesh(img, it, kind) {
+    if (cache.has(it.src)) return cache.get(it.src);
+    if (cache.size > 24) { const [k, m] = cache.entries().next().value; gl.deleteVertexArray(m.vao); gl.deleteBuffer(m.vb); gl.deleteBuffer(m.ib); gl.deleteTexture(m.tex); cache.delete(k); }
+    const g = inflate(img, it, kind), vao = gl.createVertexArray(), vb = gl.createBuffer(), ib = gl.createBuffer(), tex = gl.createTexture(); gl.bindVertexArray(vao);
+    gl.bindBuffer(gl.ARRAY_BUFFER, vb); gl.bufferData(gl.ARRAY_BUFFER, g.V, gl.STATIC_DRAW);
+    for (const [n, s, o] of [["aPos", 3, 0], ["aNor", 3, 12], ["aUv", 2, 24]]) { const l = gl.getAttribLocation(P, n); gl.enableVertexAttribArray(l); gl.vertexAttribPointer(l, s, gl.FLOAT, false, 32, o); }
+    gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, ib); gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, g.I, gl.STATIC_DRAW); gl.bindVertexArray(null);
+    gl.bindTexture(gl.TEXTURE_2D, tex); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, img); gl.generateMipmap(gl.TEXTURE_2D);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+    const m = { vao, vb, ib, tex, half: g.I.length / 2, Wd: g.Wd, top: g.top, bottom: g.bottom }; cache.set(it.src, m); return m;
+  }
+  let top = null, bot = null, yaw = 0, pitch = 0, vel = 0, run = false, t0 = 0, last = 0, touched = false, drag = null, floorY = 0, mid = 0, tall = 1, wide = 1;
+  function render() {
+    const dpr = Math.min(2, devicePixelRatio || 1), W = Math.max(2, Math.round(canvas.clientWidth * dpr)), H = Math.max(2, Math.round(canvas.clientHeight * dpr)); if (canvas.width !== W || canvas.height !== H) { canvas.width = W; canvas.height = H; }
+    if (!top || !bot) return; const asp = W / H, fov = .5, tf = Math.tan(fov / 2), dist = Math.max(tall / 2 / tf / .66, wide / 2 / (tf * asp) / .86), pr = persp(fov, asp, .1, dist + 20), v = camera(yaw, .13 + pitch, mid, dist);
+    gl.viewport(0, 0, W, H); gl.clearColor(...paper, 1); gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT); gl.disable(gl.DEPTH_TEST); gl.disable(gl.SAMPLE_ALPHA_TO_COVERAGE);
+    gl.useProgram(F); gl.uniformMatrix4fv(u(F, "uProj"), false, pr); gl.uniformMatrix4fv(u(F, "uView"), false, v.m); gl.uniform1f(u(F, "uY"), floorY); gl.uniform1f(u(F, "uR"), Math.max(.5, wide * .52)); gl.uniform3fv(u(F, "uPaper"), paper); gl.uniform3fv(u(F, "uInk"), ink); gl.bindVertexArray(fv); gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
+    gl.enable(gl.DEPTH_TEST); gl.enable(gl.SAMPLE_ALPHA_TO_COVERAGE); gl.useProgram(P); gl.uniformMatrix4fv(u(P, "uProj"), false, pr); gl.uniformMatrix4fv(u(P, "uView"), false, v.m); gl.uniformMatrix3fv(u(P, "uRot"), false, v.r3); gl.activeTexture(gl.TEXTURE0);
+    for (const m of [bot, top]) { gl.clear(gl.DEPTH_BUFFER_BIT); gl.bindVertexArray(m.vao); gl.bindTexture(gl.TEXTURE_2D, m.tex); gl.uniform1f(u(P, "uTint"), 1); gl.drawElements(gl.TRIANGLES, m.half, gl.UNSIGNED_INT, 0); gl.uniform1f(u(P, "uTint"), .7); gl.drawElements(gl.TRIANGLES, m.half, gl.UNSIGNED_INT, m.half * 4); }
+    gl.bindVertexArray(null);
+  }
+  function loop(ts) {
+    if (!run) return; const dt = Math.min(.05, (ts - last) / 1000 || .016), t = (ts - t0) / 1000; last = ts;
+    if (!touched) { const k = Math.min(1, Math.max(0, t / 1.7)); yaw = -5.2 * Math.pow(1 - k, 3) + (k >= 1 ? .3 * Math.sin((t - 1.7) * .6) : 0); } else if (!drag) { yaw += vel * dt; vel *= Math.exp(-dt * 2.6); pitch += -pitch * Math.min(1, dt * 3); }
+    render(); requestAnimationFrame(loop);
+  }
+  canvas.addEventListener("pointerdown", e => { drag = { x: e.clientX, y: e.clientY, t: performance.now() }; touched = true; vel = 0; try { canvas.setPointerCapture(e.pointerId); } catch (_) { } });
+  canvas.addEventListener("pointermove", e => { if (!drag) return; const now = performance.now(), dx = e.clientX - drag.x, dy = e.clientY - drag.y, k = 3.4 / Math.max(240, canvas.clientWidth * .5); yaw += dx * k; pitch = Math.max(-.2, Math.min(.38, pitch + dy * k * .5)); if (now > drag.t) vel = .6 * vel + .4 * (dx * k / ((now - drag.t) / 1000)); drag = { x: e.clientX, y: e.clientY, t: now }; if (!run) render(); });
+  const up = () => { if (drag && performance.now() - drag.t > 120) vel = 0; drag = null; }; canvas.addEventListener("pointerup", up); canvas.addEventListener("pointercancel", up);
+  canvas.addEventListener("webglcontextlost", e => { e.preventDefault(); run = false; cache.clear(); });
+  return {
+    show(T, B, a, b) { top = mesh(a, T, "top"); bot = mesh(b, B, "bot"); floorY = bot.bottom - .05; mid = (top.top + floorY) / 2 + .02; tall = top.top - floorY; wide = Math.max(top.Wd, bot.Wd); touched = still; vel = pitch = yaw = 0; drag = null; t0 = last = performance.now(); if (still) render(); else if (!run) { run = true; requestAnimationFrame(loop); } },
+    stop() { run = false; }, render
+  };
+}
+
+
+const full = it => it.n + (it.m && !it.n.toLowerCase().includes(it.m.toLowerCase()) ? " · " + it.m : "");
+function read(T, B) { // บรรยายคู่สี ไม่ได้ตัดสินว่าเข้ากันหรือไม่
+  const d = T.L - B.L, r = [T.L < 24 && B.L < 24 ? "เข้มทั้งชุด" : T.L > 75 && B.L > 75 ? "สว่างทั้งชุด" : d > 26 ? "บนอ่อน ล่างเข้ม" : d < -26 ? "บนเข้ม ล่างอ่อน" : Math.abs(d) < 9 ? "โทนใกล้กัน" : "ต่างกันเล็กน้อย"];
+  if (T.C > 40) r.push("สีเสื้อเด่น"); if (T.denim && B.denim) r.push("ยีนส์ทั้งชุด"); else if (B.denim) r.push("กับยีนส์"); return r.join(" · ");
+}
+const pairOf = o => { const it = (o.items || []).map(id => BY.get(id)).filter(Boolean), t = it.find(x => x.k === "top"), b = it.find(x => x.k === "bot"); return t && b ? [t.id, b.id] : null; };
+const spinId = () => "spin-" + ymd(new Date()), todayFit = () => { const o = S.outfits.find(x => x.id === spinId()); return o ? pairOf(o) : null; };
+
+const mapEl = $("map"); let cells = [], rowL = [], heads = [];
+function buildMap() {
+  mapEl.textContent = ""; cells = []; rowL = []; heads = []; if (!TOPS.length || !BOTS.length) { mapEl.style.gridTemplateColumns = "1fr"; mapEl.append(el("p", "legend", "มีเสื้อและกางเกงอย่างละชิ้นขึ้นไป แล้วแผนที่จะขึ้นตรงนี้")); return; }
+  mapEl.style.gridTemplateColumns = "26px repeat(" + BOTS.length + ",minmax(14px,1fr))"; mapEl.classList.toggle("tall", TOPS.length > 16); mapEl.append(el("span"));
+  BOTS.forEach(b => { const h = el("span", "h"); h.append(el("b", null, b.no), el("i")); h.style.setProperty("--b", b.tone); h.title = full(b); mapEl.append(h); heads.push(h); });
+  TOPS.forEach((t, ti) => { const r = el("span", "r", t.no); r.title = full(t); mapEl.append(r); rowL.push(r); cells.push(BOTS.map((b, bi) => { const c = el("button", "c"); c.type = "button"; c.dataset.t = ti; c.dataset.b = bi; c.style.setProperty("--a", t.tone); c.style.setProperty("--b", b.tone); mapEl.append(c); return c; })); });
+}
+mapEl.addEventListener("click", e => { const c = e.target.closest(".c"); if (c) { unlock(); gotoTB(+c.dataset.t, +c.dataset.b); sheet(""); } });
+const listEl = $("parts"); let rows = {};
+function buildList() {
+  listEl.textContent = ""; rows = {};
+  for (const [k, title] of [["top", "ล้อบน · เสื้อ"], ["bot", "ล้อล่าง · กางเกง"]]) {
+    const ps = [...BY.values()].filter(x => x.k === k); listEl.append(el("h3", null, title + " " + ps.length + " ชิ้น"));
+    for (const it of ps) {
+      const li = el("div", "li"), b = el("button", "pr"), im = new Image(), t = el("span"), acts = el("div", "acts"); b.type = "button"; b.dataset.go = it.id; im.alt = ""; im.loading = "lazy"; im.src = it.src;
+      t.append(el("b", null, it.no + ". " + it.n), el("small", null, "")); b.append(im, t); li.append(b, acts); const mk = (a, x) => { const q = el("button", "tg", x); q.type = "button"; q.dataset.a = a; q.dataset.id = it.id; acts.append(q); return q; };
+      rows[it.id] = { li, s: t.lastChild, d: mk("dirty", "รอซัก"), o: mk("off", "ไม่ใช้"), a: mk("ai", it.cut ? "ทำรูปใหม่" : "ตัดรูปด้วย AI") }; listEl.append(li);
+    }
+  }
+}
+listEl.addEventListener("click", e => {
+  const b = e.target.closest("button"); if (!b || spinning) return; if (b.dataset.go) { unlock(); const it = BY.get(b.dataset.go), l = it.k === "top" ? TOPS : BOTS, i = l.indexOf(it); if (i >= 0) { gotoTB(it.k === "top" ? i : -1, it.k === "bot" ? i : -1); sheet(""); } return; }
+  const id = b.dataset.id; if (b.dataset.a === "dirty") flip("dirty", id); else if (b.dataset.a === "off") flip("off", id); else if (b.dataset.a === "ai") cutAll([id]);
+});
+function flip(k, id) { const i = S[k].indexOf(id); if (i < 0) S[k].push(id); else S[k].splice(i, 1); saveFlags(); k === "off" ? rebuild() : renderAll(); }
+
+const codes = (a, b) => { const n = $("pCodes"); n.textContent = ""; n.append(a ? a.c : "—", el("i", null, "×"), b ? b.c : "—"); };
+function names() { codes(Wt.n ? Wt.items[mod(Math.round(Wt.pos), Wt.n)] : null, Wb.n ? Wb.items[mod(Math.round(Wb.pos), Wb.n)] : null); }
+const liveCodes = names;
+const chipOf = p => { const c = el("i", "chip"); c.style.setProperty("--a", BY.get(p[0]).tone); c.style.setProperty("--b", BY.get(p[1]).tone); return c; }, pairName = p => BY.get(p[0]).c + " × " + BY.get(p[1]).c;
+function renderAll() {
+  const now = new Date(), T = curItem(Wt), B = curItem(Wb), td = todayFit(), worn = {}, per = {}; for (const o of S.outfits) { for (const id of o.items || []) per[id] = (per[id] || 0) + 1; const p = pairOf(o); if (p) worn[p.join("|")] = (worn[p.join("|")] || 0) + 1; }
+  if (spinning) names(); else codes(T, B);
+  setText($("pTop"), spinning && !Wt.hold ? "…" : T ? full(T) : "ยังไม่มีเสื้อ"); setText($("pBot"), spinning && !Wb.hold ? "…" : B ? full(B) : "ยังไม่มีกางเกง");
+  setText($("pRead"), spinning ? "กำลังหมุน…" : T && B ? read(T, B) + " · " + baht(T.price + B.price) : "ส่งรูปเสื้อผ้าเข้าบอต Telegram ก่อน");
+  const why = T && B ? whyOf(T, B) : ""; setText($("pWhy"), spinning || !T || !B ? "\u00a0" : why ? "เข้ากัน · " + why : "คู่นี้ไม่อยู่ในกลุ่มที่สีเข้ากัน"); $("pWhy").className = why ? "" : "no";
+  const tg = (id, on, a, z, off) => { const b = $(id); b.setAttribute("aria-pressed", on); setText(b, on ? z : a); b.disabled = off; };
+  tg("mode", S.auto, "สุ่มอิสระ", "จับคู่ให้", spinning);
+  tg("hTop", Wt.hold, "ล็อก", "ล็อกอยู่", Wt.n < 2 || spinning); tg("hBot", Wb.hold, "ล็อก", "ล็อกอยู่", Wb.n < 2 || spinning); tg("wTop", isDirty(T), "รอซัก", "รอซัก ✓", !T || spinning); tg("wBot", isDirty(B), "รอซัก", "รอซัก ✓", !B || spinning);
+  const same = !!(td && T && B && td[0] === T.id && td[1] === B.id); tg("bWear", same, "ใส่วันนี้", "ใส่วันนี้แล้ว ✓", !T || !B || spinning); $("b3d").disabled = !T || !B || spinning; $("bSpin").disabled = spinning;
+  // บันทึก
+  let good = 0, total = 0, wornN = 0; for (const t of TOPS) for (const b of BOTS) { const y = !S.auto || whyOf(t, b); if (y) { total++; if (!isDirty(t) && !isDirty(b)) good++; } if (worn[keyOf(t, b)]) wornN++; }
+  const nd = [...BY.keys()].filter(id => S.dirty.includes(id)).length, lbl = S.auto ? "คู่ที่เข้ากันและพร้อมใส่" : "คู่ที่พร้อมใส่";
+  setText($("cDate"), thd(now, { weekday: "long", day: "numeric", month: "short", year: "numeric" })); setText($("cNum"), String(good)); setText($("mNum"), String(good)); setText($("cOf"), "/" + total); setText($("cLbl"), lbl); setText($("mLbl"), lbl);
+  const rel = $("cRel"); rel.textContent = ""; if (nd) rel.append(el("b", null, "รอซัก " + nd + " ชิ้น"), " · "); rel.append("เคยใส่ " + wornN + " คู่");
+  const ct = $("cToday"); ct.textContent = "";
+  if (td) { const go = el("button", null, pairName(td)), un = el("button", "lnk", "เอาออก"); go.type = un.type = "button"; go.onclick = () => { unlock(); sheet(""); gotoIds(td[0], td[1]); }; un.onclick = undo; ct.append(chipOf(td), go, un); } else ct.append(el("span", "none", "ยังไม่ได้บันทึก หมุนแล้วกด ใส่วันนี้"));
+  const wk = $("week"); wk.textContent = "";
+  for (let j = 0; j < 7; j++) {
+    const d = new Date(); d.setDate(d.getDate() - j); const os = S.outfits.filter(o => o.date === ymd(d)), o = os.find(x => x.id.startsWith("spin-")) || os.find(pairOf), p = o && pairOf(o), li = el("li", (j ? "" : "now ") + (p ? T && B && p[0] === T.id && p[1] === B.id ? "on" : "" : "none")), b = el("button"); b.type = "button";
+    b.append(el("span", "wd", j ? thd(d, { weekday: "short", day: "numeric" }) : "วันนี้")); if (p) { b.append(chipOf(p), el("span", "cd", pairName(p))); b.title = BY.get(p[0]).n + " + " + BY.get(p[1]).n; b.onclick = () => { unlock(); sheet(""); gotoIds(p[0], p[1]); }; } else { b.append(el("span", "cd", "—")); b.disabled = true; } li.append(b); wk.append(li);
+  }
+  // แผนที่และตู้
+  const ti = curIdx(Wt), bi = curIdx(Wb); let fits = 0;
+  cells.forEach((r, t) => r.forEach((c, b) => { const x = TOPS[t], y = BOTS[b], n = worn[keyOf(x, y)] || 0, w = whyOf(x, y), dy = isDirty(x) || isDirty(y); if (w) fits++; c.className = "c" + (w ? " fit" : "") + (t === ti && b === bi && !spinning ? " cur" : "") + (n ? " worn" : "") + (dy ? " dirty" : "") + (td && td[0] === x.id && td[1] === y.id ? " today" : ""); c.title = x.n + " + " + y.n + (w ? " · เข้ากัน" : "") + (n ? " · ใส่แล้ว " + n + " ครั้ง" : "") + (dy ? " · รอซัก" : ""); c.setAttribute("aria-label", c.title); }));
+  const ms = $("mStat"); ms.textContent = ""; ms.append("เข้ากัน ", el("b", null, String(fits)), " จาก " + TOPS.length * BOTS.length + " คู่ · เคยใส่ " + wornN);
+  rowL.forEach((r, i) => r.classList.toggle("on", i === ti && !spinning)); heads.forEach((h, i) => h.classList.toggle("on", i === bi && !spinning));
+  for (const it of BY.values()) { const r = rows[it.id], off = S.off.includes(it.id), dy = isDirty(it); if (!r) continue; r.li.className = "li" + (off ? " off" : "") + (dy ? " dirty" : "") + (it === T || it === B ? " on" : ""); setText(r.s, (per[it.id] ? "ใส่ " + per[it.id] + " ครั้ง" : "ยังไม่ใส่") + (it.cut ? "" : " · รูปยังไม่ตัด")); r.d.setAttribute("aria-pressed", dy); r.o.setAttribute("aria-pressed", off); }
+  for (const w of [Wt, Wb]) w.els.forEach((e, i) => { e.classList.toggle("dirty", isDirty(w.items[i])); e.classList.toggle("held", w.hold && i === curIdx(w) && !spinning); });
+  setText($("tParts"), "ตู้เสื้อผ้า · " + BY.size); setText($("laundry"), "ซักเสร็จแล้ว (" + nd + ")"); $("laundry").disabled = $("laundry2").disabled = !nd;
+  const f = $("formula"); f.textContent = ""; f.append("เสื้อ " + TOPS.length + " × กางเกง " + BOTS.length + " = " + TOPS.length * BOTS.length + " คู่ · ", el("em", null, "เข้ากัน " + fits));
+  const un = [...BY.values()].filter(x => !x.cut && !S.off.includes(x.id)).length; $("aibox").hidden = !un && !job; if (!job) setText($("aiN"), "ยังมี " + un + " ชิ้นที่เป็นรูปถ่ายเดิม"); $("aiGo").hidden = !!job; if (!armed) setText($("aiGo"), "ตัดรูปทั้งหมด"); $("aiStop").hidden = !job;
+}
+function tab(which) { const m = which === "map"; $("tMap").setAttribute("aria-selected", m); $("tParts").setAttribute("aria-selected", !m); $("pMap").hidden = !m; $("pParts").hidden = m; }
+$("tMap").onclick = () => tab("map"); $("tParts").onclick = () => tab("parts");
+function sheet(name) { if (name) document.body.dataset.sheet = name; else delete document.body.dataset.sheet; document.querySelectorAll("#nav button").forEach(b => b.setAttribute("aria-pressed", b.dataset.sheet === name)); if (name === "map" || name === "parts") tab(name); }
+$("nav").addEventListener("click", e => { const b = e.target.closest("button"); if (b) sheet(document.body.dataset.sheet === b.dataset.sheet ? "" : b.dataset.sheet); }); $("scrim").onclick = () => sheet("");
+let tT = 0; function toast(m) { const t = $("toast"); t.textContent = m; t.classList.add("on"); clearTimeout(tT); tT = setTimeout(() => t.classList.remove("on"), 3000); }
+
+/* ให้ Gemini ทำรูปเสื้อผ้าเดี่ยว ๆ บนฉากสีเดียว แล้วตัดฉากออกในเครื่อง เก็บผลไว้ใช้ทุกเครื่อง */
+let job = null, armed = false;
+const AIERR = { no_key: "ยังไม่ได้ใส่ GEMINI_API_KEY", quota: "โควตา Gemini หมด", daily_limit: "ครบจำนวนรูปต่อวันแล้ว พรุ่งนี้ทำต่อได้", busy: "Gemini ไม่ว่าง ลองใหม่อีกครั้ง", cut: "รูปที่ได้ตัดพื้นหลังไม่สำเร็จ กดทำใหม่ได้", no_image: "Gemini ไม่ส่งรูปกลับมา ลองใหม่" };
+async function cutAll(ids) {
+  if (job) { toast("กำลังทำรูปอยู่"); return; } job = { stop: false }; let ok = 0, bad = "";
+  for (let i = 0; i < ids.length && !job.stop; i++) {
+    const it = BY.get(ids[i]); if (!it) continue; setText($("aiN"), "กำลังทำรูป " + (i + 1) + "/" + ids.length + " · " + it.n); renderAll();
+    try { const r = await api("spin/clean/" + encodeURIComponent(it.id), "POST"), c = keyOut(await loadImg(r.image), r.key); S.img[it.id] = await api("spin/img/" + encodeURIComponent(it.id), "PUT", { data: dataURL(c), src: r.src, m: measure(c, it.k) }); ok++; if (!spinning) rebuild(); }
+    catch (e) { bad = AIERR[e.message] || "ทำรูปไม่สำเร็จ ลองใหม่"; if (/no_key|quota|daily_limit/.test(e.message)) break; }
+  }
+  job = null; toast((ok ? "ตัดรูปแล้ว " + ok + " ชิ้น" : "") + (ok && bad ? " · " : "") + bad); if (spinning) renderAll(); else rebuild();
+}
+$("aiGo").onclick = () => { const ids = [...BY.values()].filter(x => !x.cut && !S.off.includes(x.id)).map(x => x.id); if (!armed) { armed = true; setText($("aiGo"), "ยืนยัน " + ids.length + " รูป (ใช้เครดิต Gemini)"); setTimeout(() => { armed = false; renderAll(); }, 5000); return; } armed = false; cutAll(ids); };
+$("aiStop").onclick = () => { if (job) { job.stop = true; toast("จะหยุดหลังรูปนี้"); } };
+
+async function wear() {
+  const T = fitNow ? BY.get(fitNow[0]) : curItem(Wt), B = fitNow ? BY.get(fitNow[1]) : curItem(Wb); if (!T || !B) return false; const id = spinId(), old = S.outfits.find(x => x.id === id), same = old && pairOf(old) && pairOf(old).join() === [T.id, B.id].join(); if (same) return true;
+  const o = { id, date: ymd(new Date()), items: [T.id, B.id], photo: "", note: whyOf(T, B) ? "จับคู่จากวงล้อ" : "เลือกจากวงล้อ", created: Date.now() };
+  try { await api("outfits/" + id, "PUT", o); } catch (e) { toast("บันทึกชุดไม่สำเร็จ ลองใหม่"); return false; } S.outfits = S.outfits.filter(x => x.id !== id).concat(o); renderAll(); renderFit(); toast("บันทึกชุดวันนี้แล้ว"); return true;
+}
+$("bSpin").onclick = () => spin(); $("bWear").onclick = async () => { unlock(); if (await wear()) openFit(); }; $("b3d").onclick = () => { unlock(); openFit(); };
+$("hTop").onclick = () => { Wt.hold = !Wt.hold; renderAll(); }; $("hBot").onclick = () => { Wb.hold = !Wb.hold; renderAll(); };
+$("wTop").onclick = () => { const x = curItem(Wt); if (x) flip("dirty", x.id); }; $("wBot").onclick = () => { const x = curItem(Wb); if (x) flip("dirty", x.id); };
+$("mode").onclick = () => { S.auto = !S.auto; ls.set("spin-auto", S.auto ? "1" : "0"); renderAll(); toast(S.auto ? "หมุนแล้วได้คู่ที่เข้ากัน" : "หมุนแบบสุ่มอิสระ"); };
+$("laundry").onclick = $("laundry2").onclick = () => { S.dirty = S.dirty.filter(id => !BY.has(id)); saveFlags(); renderAll(); toast("ซักเสร็จแล้ว ทุกชิ้นกลับเข้าวงล้อ"); };
+const sw = () => { $("snd").setAttribute("aria-pressed", S.sound); setText($("snd"), S.sound ? "เปิดเสียง" : "ปิดเสียง"); $("jk").setAttribute("aria-pressed", S.jackets); };
+$("snd").onclick = () => { S.sound = !S.sound; ls.set("spin-sound", S.sound ? "1" : "0"); sw(); if (S.sound) { unlock(); tick(Wt); } }; $("jk").onclick = () => { S.jackets = !S.jackets; ls.set("spin-jackets", S.jackets ? "1" : "0"); sw(); rebuild(); readTones(); }; sw();
+
+let fitNow = null, fit3 = null;
+function renderFit() { if (!fitNow) return; const T = BY.get(fitNow[0]), B = BY.get(fitNow[1]), td = todayFit(), on = !!(td && td.join() === fitNow.join()); setText($("fKick"), on ? "ชุดวันนี้ · " + thd(new Date(), { weekday: "long", day: "numeric", month: "short" }) : "ลองดู ยังไม่ได้บันทึก"); setText($("fNames"), T.n + " + " + B.n); setText($("fRead"), read(T, B) + " · " + baht(T.price + B.price)); $("fUndo").hidden = !on; $("fWear").hidden = on; const d = isDirty(T) && isDirty(B); $("fDirty").disabled = d; setText($("fDirty"), d ? "รอซักแล้ว ✓" : "ส่งซักทั้งคู่"); }
+async function openFit() {
+  const T = curItem(Wt), B = curItem(Wb); if (!T || !B) return; const me = fitNow = [T.id, B.id]; $("fit").hidden = false; document.body.classList.add("lock"); renderFit(); const flat = $("fitFlat"); flat.textContent = ""; const [a, b] = await Promise.all([loadImg(T.src), loadImg(B.src)].map(p => p.catch(() => null))); if (fitNow !== me) return;
+  const can = T.cut && B.cut && a && b; if (can && !fit3) try { fit3 = createFit($("fitC")); } catch (e) { fit3 = null; }
+  const d3 = !!(can && fit3); $("fitC").hidden = !d3; flat.hidden = d3; setText($("fHint"), d3 ? "ลากเพื่อหมุนดูรอบตัว" : T.cut && B.cut ? "เครื่องนี้แสดง 3D ไม่ได้" : "ตัดรูปทั้งสองชิ้นด้วย AI ก่อน จึงจะดูแบบ 3D ได้");
+  if (d3) { fit3.show(T, B, a, b); return; } if (fit3) fit3.stop();
+  const r = flat.getBoundingClientRect(), wT = .5 / T.bw, wB = .4 / B.ww, hT = wT * T.h / T.w, hB = wB * B.h / B.w, U = Math.min((r.width - 40) / Math.max(wT, wB), (r.height - 10) / (hT + hB)); for (const [im, w, h, z] of [[a, wT, hT, T.photo], [b, wB, hB, B.photo]]) if (im) { im.alt = ""; im.style.cssText = "width:" + w * U + "px;height:" + h * U + "px;object-fit:cover;margin-top:4px;border-radius:" + (z ? 14 : 0) + "px"; flat.append(im); }
+}
+function closeFit() { $("fit").hidden = true; document.body.classList.remove("lock"); fitNow = null; if (fit3) fit3.stop(); }
+$("fDone").onclick = closeFit; $("fWear").onclick = wear;
+async function undo() { try { await api("outfits/" + spinId(), "DELETE"); S.outfits = S.outfits.filter(x => x.id !== spinId()); renderAll(); renderFit(); toast("เอาออกจากวันนี้แล้ว"); } catch (e) { toast("ลบไม่สำเร็จ ลองใหม่"); } }
+$("fUndo").onclick = undo;
+$("fDirty").onclick = () => { for (const id of fitNow) if (!S.dirty.includes(id)) S.dirty.push(id); saveFlags(); renderAll(); renderFit(); };
+
+/* รูปถ่ายเดิม: อ่านสีจากกลางรูป */
+async function readTones() { let n = 0; for (const it of [...BY.values()]) if (it.photo && !tones.has(it.src)) try { const im = await loadImg(it.src), c = canvas(90, 90), x = c2(c); x.drawImage(im, 0, 0, 90, 90); tones.set(it.src, toneOf(x.getImageData(0, 0, 90, 90).data, 90, 30, 30, 60, 60)); n++; Object.assign(it, tones.get(it.src)); } catch (e) { } if (n) { buildMap(); renderAll(); } }
+async function load() { const [a, s] = await Promise.all([api("all"), api("spin")]); S.items = a.items || []; S.outfits = a.outfits || []; S.dirty = s.dirty; S.off = s.off; S.img = s.img; S.match = s.match || {}; }
+(async () => {
+  try { await load(); } catch (e) { $("load").textContent = "โหลดข้อมูลไม่ได้ ตรวจอินเทอร์เน็ตแล้วรีเฟรช"; return; } $("load").hidden = true; $("hint").hidden = false; rebuild(); const td = todayFit(); if (td) gotoIds(td[0], td[1]); else if (S.auto && !whyOf(curItem(Wt) || {}, curItem(Wb) || {})) { const m = matches(); if (m.length) gotoTB(...pick(m)); } if (!still) { Wt.pos -= 2.4; Wb.pos -= 2.4; } kick(); readTones();
+  new ResizeObserver(() => { layout(); if (fit3 && fitNow) fit3.render(); }).observe(stage); if (document.fonts && document.fonts.ready) document.fonts.ready.then(layout);
+  document.addEventListener("visibilitychange", async () => { if (document.visibilityState === "visible" && !job && !spinning && !fitNow) try { const was = JSON.stringify([S.items, S.outfits, S.dirty, S.off, S.img]); await saving; await load(); if (JSON.stringify([S.items, S.outfits, S.dirty, S.off, S.img]) !== was) { rebuild(); readTones(); } } catch (e) { } });
+})();
+
+</script></body></html>

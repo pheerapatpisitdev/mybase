@@ -1,4 +1,6 @@
 import PAGE from '../public/index.html';
+import SPIN_PAGE from '../public/spin.html';
+import { makeSpin } from './spin.js';
 import ICON_SVG from '../public/icons/icon.svg';
 import FAVICON_ICO from '../public/icons/favicon.ico';
 import APPLE_ICON from '../public/icons/apple-touch-icon.png';
@@ -647,6 +649,9 @@ export default {
       if (url.pathname === '/manifest.webmanifest') {
         return new Response(MANIFEST, { headers: { 'content-type': 'application/manifest+json', 'cache-control': 'public, max-age=86400' } });
       }
+      if (url.pathname === '/spin') {
+        return new Response(SPIN_PAGE, { headers: { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-store', 'referrer-policy': 'no-referrer', 'x-frame-options': 'DENY' } });
+      }
       if (url.pathname === '/' || url.pathname === '/index.html') {
         return new Response(PAGE, { headers: { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-store', 'referrer-policy': 'no-referrer', 'x-frame-options': 'DENY' } });
       }
@@ -700,6 +705,7 @@ async function onCron(event, env, ctx) {
 }
 function page(t, d) { return new Response(`<!doctype html><meta charset=utf-8><meta name=viewport content="width=device-width,initial-scale=1"><body style="font:18px system-ui;padding:24px;max-width:520px;margin:auto"><h2>${t}</h2><p>${d}</p>`, { headers: { 'content-type': 'text/html; charset=utf-8' } }); }
 
+const spin = makeSpin({ json, kvGet, kvSet, getItem, isClothes, photoBytes, normPhoto, dropPhoto, b64, imageModel: tryOnModel });
 async function api(req, env, url) {
   // the owner chose a fully public page (13 Dec): no page key. Secrets stay server-side; the bot still answers its owner only.
   const parts = url.pathname.split('/').filter(Boolean); // api, x, id
@@ -709,6 +715,7 @@ async function api(req, env, url) {
     return json({ items: a.results.map(r => JSON.parse(r.data)), outfits: b.results.map(r => JSON.parse(r.data)), profile: await getProfile(env) });
   }
   // wipe-all removed (13 Dec): the page is public, so nobody can erase everything in one call
+  if (parts[1] === 'spin') return spin.api(req, env, parts);
   if (parts[1] === 'all' && m === 'DELETE') return json({ error: 'removed' }, 410);
   if ((parts[1] === 'items' || parts[1] === 'outfits') && parts[2]) {
     const id = decodeURIComponent(parts[2]).slice(0, 40);
@@ -717,6 +724,7 @@ async function api(req, env, url) {
     if (m === 'DELETE') {
       await env.DB.prepare(`DELETE FROM ${parts[1]} WHERE id=?`).bind(id).run();
       if (prev) await dropPhoto(env, prev.photo);
+      if (parts[1] === 'items') await spin.forget(env, id);
       return json({ ok: true });
     }
     if (m === 'PUT') {
