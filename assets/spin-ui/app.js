@@ -218,7 +218,7 @@ function resizeWheel() {
   if (!busy && !drag) outfit.forEach((x, k) => place(k, x));
 }
 new ResizeObserver(resizeWheel).observe(stage);
-// soft tick each time a piece passes the middle while sliding or spinning, made in code (owner's ask, Dec 23)
+// gear click each time a piece passes the middle while sliding or spinning, made in code (owner's ask, Dec 23)
 let audio = null,
   sound = localStorage.getItem("spin-sound") !== "off";
 const ticked = [],
@@ -228,17 +228,29 @@ function tick(k) {
   const now = audio.currentTime;
   if (now - (lastTick[k] || 0) < 0.035) return;
   lastTick[k] = now;
-  const o = audio.createOscillator(),
+  // gear / ratchet tooth: a sharp metallic click, then a softer second click as the pawl drops
+  click(now, [3200, 2900, 2600, 3400, 3500, 3300][k], 0.22);
+  click(now + 0.014, [2200, 2000, 1800, 2400, 2500, 2300][k], 0.09);
+}
+let noise = null;
+function click(at, freq, vol) {
+  if (!noise) {
+    noise = audio.createBuffer(1, Math.floor(audio.sampleRate * 0.02), audio.sampleRate);
+    const d = noise.getChannelData(0);
+    for (let i = 0; i < d.length; i++) d[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / d.length, 3);
+  }
+  const n = audio.createBufferSource(),
+    f = audio.createBiquadFilter(),
     g = audio.createGain();
-  o.type = "triangle";
-  o.frequency.setValueAtTime([1500, 1250, 1050, 1700, 1800, 1600][k], now);
-  o.frequency.exponentialRampToValueAtTime(600, now + 0.03);
-  g.gain.setValueAtTime(0.0001, now);
-  g.gain.exponentialRampToValueAtTime(0.09, now + 0.003);
-  g.gain.exponentialRampToValueAtTime(0.0001, now + 0.045);
-  o.connect(g).connect(audio.destination);
-  o.start(now);
-  o.stop(now + 0.06);
+  n.buffer = noise;
+  f.type = "bandpass";
+  f.frequency.value = freq;
+  f.Q.value = 6;
+  g.gain.setValueAtTime(vol, at);
+  g.gain.exponentialRampToValueAtTime(0.0001, at + 0.018);
+  n.connect(f).connect(g).connect(audio.destination);
+  n.start(at);
+  n.stop(at + 0.02);
 }
 function wake() {
   // browsers only allow sound after the first tap or click
