@@ -110,7 +110,8 @@ function flat() {
   );
 }
 function render() {
-  $("look").innerHTML = (layout === "mag" ? magazine() : flat());
+  // draw into #canvas, not the whole <svg>: the <defs> above it hold the pieces, the shadow and the linen
+  $("canvas").innerHTML = layout === "mag" ? magazine() : flat();
   document.querySelectorAll("[data-layout]").forEach((b) => b.setAttribute("aria-pressed", b.dataset.layout === layout));
   $("chips").innerHTML = ROWS.map((r, k) => {
     if (!rows[k].length) return "";
