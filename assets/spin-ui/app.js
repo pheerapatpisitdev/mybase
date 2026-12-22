@@ -137,17 +137,17 @@ function item(k, i) {
     "</svg>"
   );
 }
-// wear: is a jacket worn over the top? Then the top sits a little smaller underneath it.
+// wear: is a jacket worn over the top? Then top and jacket overlap like a styled flat-lay.
 function piece(k, i, wear = jacketOn) {
   const short = k === 1 && /ขาสั้น|shorts/i.test(wardrobe[k][i]?.name);
-  if (k === 0 && wear) return photo(0, i, 46, 40, 228, 262);
+  if (k === 0 && wear) return photo(0, i, -2, 12, 238, 232); // flat-lay: top peeks out at the upper left
   return photo(
     k,
     i,
-    [9, 26, 62, 0, 238, 0, 0][k],
-    short ? 306 : [26, 292, 636, 236, 168, 112, 16][k],
-    [302, 268, 196, 96, 82, 78, 320][k],
-    short ? 250 : [288, 340, 100, 70, 124, 104, 306][k],
+    [9, 26, 62, 0, 238, 0, 66][k],
+    short ? 306 : [26, 292, 636, 236, 168, 112, 52][k],
+    [302, 268, 196, 96, 82, 78, 254][k],
+    short ? 250 : [288, 340, 100, 70, 124, 104, 262][k],
   );
 }
 // a look's positions use -1 for "no jacket"
